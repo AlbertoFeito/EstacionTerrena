@@ -1563,3 +1563,81 @@ en la ventana. Ahora hay una línea fija en gris bajo el campo del pasillo:
 - para ir justo por la recta, está la fila «Recta».
 
 El tooltip del campo dice el rango y el valor por defecto (1.000 m).
+
+## 36. Menús, paneles y barra de estado fuera de CControladora
+
+Último paso del punto 4 del plan de mejora («Partir las clases grandes»).
+`CControladora.cpp` tenía unas 1.500 líneas: además de coordinar el enlace,
+la telemetría y el plan, creaba todos los menús, la barra de herramientas,
+los paneles flotantes, su colocación y la barra de estado. Antes de empezar
+se miró con graphify (el grafo del código, que el usuario pidió montar en esta
+sesión): solo `main` crea `CControladora`, y los paneles flotantes y las
+acciones solo cuelgan de ella, así que se podían sacar sin tocar nada más.
+
+Tres clases nuevas en `Principal/Ventana/`, «lo que viste la ventana». El
+código es el de antes, movido, y solo cambia lo justo para vivir fuera:
+
+- **`MenusEstacion`**:
+  - los menús Menu, Capas, Tema, Estado_Drone, Rutas y Logger, con sus
+    acciones;
+  - la barra de herramientas del mapa (medir, ampliar por recuadro, acercar,
+    alejar, polígono);
+  - el menú Capas al día con las capas del paquete;
+  - «Rutas → Mostrar ruta» siguiendo al panel de rutas;
+  - la medida en la barra de estado.
+
+  El grupo de rutas se conecta una vez (antes se desconectaba y reconectaba
+  en cada rehecho para nada: quitar acciones no dispara `triggered`).
+- **`PanelesMapa`**:
+  - los paneles flotantes de rutas y de capas, con sus acciones (Ctrl+R,
+    Ctrl+L);
+  - lo que recuerda `conf.ini` ([VENTANAS] y [CAPAS]);
+  - la colocación sobre el mapa (lo tapado se lo dice a `MapaMision`);
+  - la del panel de vuelo y las gráficas, al cambiar de tamaño el mapa o la
+    ventana.
+- **`BarraEstado`**:
+  - el indicador del enlace, con su monitor, el pitido y el aviso al perder
+    datos;
+  - el tiempo de conexión, con la nota «Enlace cerrado… tras…» en el log;
+  - la posición del ratón con la cota, que se pide al pararse.
+
+`CControladora` se queda con lo suyo:
+- crear la ventana y las pestañas;
+- conectar el enlace;
+- la telemetría que no es pintar;
+- el plan y sus acuses;
+- los cumplidos, la grabación y la reproducción.
+
+Pasa a 892 líneas. De paso se quitaron miembros que nadie usaba:
+- el menú `mTrayectoria` y sus acciones `a10`…`aTodas`;
+- `overlayWidget`, `leftPanel`, `wParametros`, `timer` y `TimerId`;
+- `geoPosOld`, `m_ListPuntos`, `m_proximoPunto` y `m_wEstadoCuadroptero`;
+- un `timerEvent` vacío;
+- la señal `rutasActualizadas`, que no emitía nadie.
+
+**Cómo se comprobó que nada cambia.**
+
+- Compila y pasan las 123 pruebas.
+- Con un paquete de mapa de prueba, se compilaron aparte `main` y la rama y
+  se sacaron las mismas diez capturas con las dos:
+  - al arrancar con los paneles abiertos;
+  - cada menú desplegado, Rutas → Mostrar ruta incluido;
+  - los paneles cerrados desde el menú y vueltos a abrir.
+
+  Las diez son **idénticas píxel a píxel**, y `conf.ini` registra el cierre y
+  la reapertura igual.
+- Con el simulador por TCP:
+  - el indicador sale en verde con las tramas por segundo y «Conectado
+    00:00:05»;
+  - «Detalle técnico» se abre y recoloca el panel;
+  - la herramienta de medir dibuja y escribe «Azimut… Distancia…» en la
+    barra;
+  - al desconectar sale «Sin enlace», «Última conexión 00:00:10» y la nota
+    en el log.
+
+**Un fallo que ya estaba.** Al sacar las capturas, `main` (sin estos cambios)
+se cayó a veces al arrancar con «malloc(): unaligned tcache chunk detected».
+No se ha encontrado la causa: lo que se sabe y el siguiente paso están en
+`PENDIENTES.md`, «Fallos por investigar». Con la rama, 1 caída en unos 45
+arranques, frente a unas 3 de cada 66 en `main`: no lo empeora, pero tampoco
+se puede decir que lo arregle.

@@ -5,10 +5,11 @@
 #include "Vuelos/ReproductorVuelo.h"
 #include "Protocolo/Telemetria.h"
 #include "VistaTelemetria.h"
+#include "Ventana/BarraEstado.h"
+#include "Ventana/MenusEstacion.h"
+#include "Ventana/PanelesMapa.h"
 
 #include <cmath>
-#include <QAction>
-#include <QMenuBar>
 #include <QCoreApplication>
 #include <QDir>
 #include <QScrollArea>
@@ -20,14 +21,6 @@
 #include "MyQSettings/myqsetting.h"
 #include "Rutas.h"
 
-// Ancho en pixeles de \a muestra con la letra de \a w (en negrita si lo pide),
-// mas un pequeno margen: para fijar el ancho de los rotulos de la barra de estado.
-static int anchoTexto(const QWidget *w, const QString &muestra, bool negrita = false)
-{
-    QFont f = w->font ();
-    f.setBold (negrita);
-    return QFontMetrics(f).horizontalAdvance (muestra) + 12;
-}
 
 CControladora::CControladora(QObject *parent) :
     QObject(parent),
@@ -41,10 +34,6 @@ CControladora::CControladora(QObject *parent) :
 void CControladora::initPrincipal()
 {
     mPrincipal = new Ci_Principal();
-
-    createActions ();
-    createMenus ();
-    createToolBar();
 
 indicador = new qfi_EADI(mPrincipal);
     indicador->setFixedSize (300,300);
@@ -62,10 +51,6 @@ tabOpciones = new QTabWidget(mPrincipal);
 
 
     crearMapa();
-    crearPanelCapas();
-    // Los overlays (panel de vuelo, graficas, paneles flotantes) se recolocan
-    // cuando cambia el tamano del mapa.
-    m_mapa->mapa ()->installEventFilter (this);
     initTabOpciones();
     preparaDataBase();
     m_wConexion->cBDrones ()->setCurrentIndex (0);
@@ -80,10 +65,6 @@ tabOpciones = new QTabWidget(mPrincipal);
     m_panelVuelo = new PanelVuelo(m_mapa->mapa ());
     m_panelVuelo->raise();
     m_panelVuelo->adjustSize();
-    connect (m_panelVuelo, &PanelVuelo::detalleConmutado, this, [this](bool abierto) {
-        aDetalleTecnico->setChecked (abierto);
-        updateOverlayPosition ();
-    });
     // Lo que dice la telemetria (en vivo o reproducida) se pinta por aqui.
     m_vista = new VistaTelemetria(indicador, m_panelVuelo, m_mapa, m_wGraficas, this);
     m_vista->ponerACero (0);
@@ -113,16 +94,19 @@ tabOpciones = new QTabWidget(mPrincipal);
 
     // Crear widget de puntos con el worker de alturas
     m_wPuntos = new Widget_Puntos(alturaWorkerPTR.get(), mPrincipal);
-    crearPanelRutas();
 
-    actualizarMenuRutas();
+    // Lo que viste la ventana: paneles sobre el mapa, menus y barra de
+    // herramientas (Ventana/). La barra de estado, en conecciones (necesita el enlace).
+    m_paneles = new PanelesMapa(m_mapa, m_wPuntos, m_panelVuelo, m_wGraficas, mPrincipal, this);
+    m_menus = new MenusEstacion(mPrincipal, m_mapa, m_wPuntos, m_panelVuelo, m_wGraficas, m_paneles, this);
     conecciones ();
 
     mPrincipal->setWindowTitle ("ECT v.1.2 - Estación de Control Terrestre (CID3)");
     mPrincipal->showMaximized ();
-    QTimer::singleShot (0, this, [this]() { updateOverlayPosition(); });
+    QTimer::singleShot (0, this, [this]() { m_paneles->colocarSuperpuestos (); });
 }
 
+// Botones de enviar sacados de su widget (initTabOpciones): copian su estado.
 bool CControladora::eventFilter(QObject *obj, QEvent *event)
 {
     // Botones de enviar sacados de su widget (initTabOpciones): copian su estado.
@@ -133,10 +117,6 @@ bool CControladora::eventFilter(QObject *obj, QEvent *event)
             b->setEnabled (w->isEnabled ());
             b->setVisible (!w->isHidden ());
         }
-    }
-    if (m_mapa && obj == m_mapa->mapa () && event->type () == QEvent::Resize) {
-        updateOverlayPosition ();
-        colocarPaneles ();
     }
     return QObject::eventFilter(obj, event);
 }
@@ -250,18 +230,10 @@ void CControladora::Conectado(bool conectado)
     m_posicionValida = -1;   // en cada conexion se vuelve a decir si la posicion es valida
     m_wConexion->chB_Guardar ()->setChecked (false);
     m_Conectado = conectado;
-    const QString descripcionEnlace = m_monitor.descripcion ();
-    const bool estabaConectado = m_monitor.msConectado (0) != -1;
-    m_monitor.setConectado (conectado, m_wConexion->serialManager ()->currentPort (),
-                            m_reloj.isValid () ? m_reloj.elapsed () : 0);
     // Cuanto duro el enlace queda en la ventana del log, en log.txt y en la
     // barra de estado.
-    if (!conectado && estabaConectado) {
-        const QString nota = "Enlace cerrado (" + descripcionEnlace + ") tras "
-            + MonitorEnlace::formatoDuracion (m_monitor.duracionUltima ()) + " conectado";
-        LogHandler::getInstance ().appendLogMessage (nota);
-        qInfo ().noquote () << nota;
-    }
+    if (m_barraEstado)
+        m_barraEstado->enlaceCambiado (conectado, m_wConexion->serialManager ()->currentPort ());
     if (!conectado && m_panelVuelo) {
         m_panelVuelo->limpiar ();
         m_puntoActual = -1;
@@ -272,8 +244,6 @@ void CControladora::Conectado(bool conectado)
         m_wMandos->olvidarEstadoDron ();
     if (!conectado)
         refrescarControlObjetivo ();
-    if (m_lEnlace)
-        refrescarIndicadorEnlace ();
     if (m_wPuntos)
         m_wPuntos->setEnlaceDisponible (conectado);
     if (!conectado && m_esperaAcusePlan) {
@@ -310,167 +280,8 @@ void CControladora::Conectado(bool conectado)
 
 }
 
-void CControladora::createMenus()
-{
-    mMenu = mPrincipal->menuBar ()->addMenu (tr("&Menu"));
-    mMenu->addAction (aCerrar);
-
-    mCapas = mPrincipal->menuBar ()->addMenu (tr("&Capas"));   // lo llena actualizarMenuCapas
-
-    mTema = mPrincipal->menuBar ()->addMenu (tr("&Tema"));
-    mTema->addAction (aClaro);
-    mTema->addAction (aOscuro);
-
-    mEstadoDrone = mPrincipal->menuBar ()->addMenu (tr("&Estado_Drone"));
-    mEstadoDrone->addAction (aEstadoDrone);
-    mEstadoDrone->addAction (aDetalleTecnico);
-    mEstadoDrone->addAction (aVerGraficaDrone);
-
-    mRuta = mPrincipal->menuBar()->addMenu(tr("&Rutas"));
-    mRuta->addAction(aRuta);
-    mRuta->addAction(aGestionarDrones);
-    mRuta->addSeparator();
-
-    // --- NUEVO: Submenú con QActionGroup exclusivo ---
-    mMenuMostrarRutas = mRuta->addMenu(tr("Mostrar ruta"));
-    m_rutasActionGroup = new QActionGroup(this);
-    m_rutasActionGroup->setExclusive(true);   
-    mRuta->addSeparator();
-
-    mLog = mPrincipal->menuBar ()->addMenu (tr("&Logger"));
-    mLog->addAction (aLogger);
-}
-
-void CControladora::createActions()
-{
-    aCerrar = new QAction(tr("&Cerrar"), mPrincipal);
-    aCerrar->setShortcuts(QKeySequence::Quit);
-    aCerrar->setStatusTip(tr("Cierra la aplicacion"));
-    connect(aCerrar, &QAction::triggered, [=]()
-    {
-        QApplication::closeAllWindows ();
-    });
 
 
-    // Las capas base salen del paquete: sus acciones las pone actualizarMenuCapas.
-    aG_Capas= new QActionGroup(mPrincipal);
-
-    aClaro = new QAction(tr("&Claro"),mPrincipal);
-    aClaro->setShortcut (QKeySequence(tr("Ctrl+T+C")));
-    aClaro->setStatusTip(tr("Seleciona tema Claro"));
-    aClaro->setCheckable (true);
-    aClaro->setChecked (false);
-    connect (aClaro,&QAction::triggered,[this]()
-    {
-        mPrincipal->ponerTema (true);
-    });
-    aOscuro = new QAction(tr("&Oscuro"),mPrincipal);
-    aOscuro->setShortcut (QKeySequence(tr("Ctrl+T+O")));
-    aOscuro->setStatusTip(tr("Seleciona tema Oscuro"));
-    aOscuro->setCheckable (true);
-    aOscuro->setChecked (true);
-    connect (aOscuro,&QAction::triggered,[this]()
-    {
-        mPrincipal->ponerTema (false);
-    });
-
-    aG_Tema= new QActionGroup(mPrincipal);
-    aG_Tema->addAction (aClaro);
-    aG_Tema->addAction (aOscuro);
-
-    aEstadoDrone = new QAction(tr("&Datos de vuelo"),mPrincipal);
-    aEstadoDrone->setShortcut (QKeySequence(tr("Ctrl+E+D")));
-    aEstadoDrone->setStatusTip(tr("Ver estado del drone activo"));
-    aEstadoDrone->setCheckable (true);
-    aEstadoDrone->setChecked (true);
-
-    aVerGraficaDrone = new QAction(tr("&Gráficas"),mPrincipal);
-    aVerGraficaDrone->setShortcut (QKeySequence(tr("Ctrl+E+G")));
-    aVerGraficaDrone->setStatusTip(tr("Ver gráficas del drone activo"));
-    aVerGraficaDrone->setCheckable (true);
-    aVerGraficaDrone->setChecked (false);
-
-
-    // Muestra u oculta el panel de rutas flotante de abajo (se engancha en
-    // crearPanelRutas).
-    aRuta = new QAction(tr("Panel de &rutas"), mPrincipal);
-    aRuta->setShortcut(QKeySequence(tr("Ctrl+R")));
-    aRuta->setStatusTip(tr("Muestra u oculta el panel de rutas, abajo"));
-    aRuta->setCheckable(true);
-
-    aGestionarDrones = new QAction(tr("&Gestionar Drones..."), this);
-    aGestionarDrones->setStatusTip(tr("Abrir el gestor de drones"));
-    connect(aGestionarDrones, &QAction::triggered, [this]() {
-        DroneDialog dialog(DroneDialog::MANAGE_DRONES, mPrincipal);
-        dialog.exec();
-        // Actualizar combos si es necesario (se hace en Widget_Puntos al abrirse)
-    });
-
-    aDetalleTecnico = new QAction(tr("Detalle &técnico (ganancias y actuadores)"), mPrincipal);
-    aDetalleTecnico->setStatusTip(tr("Ver todos los datos del autopiloto"));
-    aDetalleTecnico->setCheckable (true);
-    aDetalleTecnico->setChecked (false);
-
-    // Datos de vuelo y detalle tecnico se pueden ver a la vez; las graficas
-    // ocupan su sitio, asi que los esconden.
-    connect (aEstadoDrone,&QAction::triggered,[this]()
-    {
-        m_panelVuelo->setVisible (aEstadoDrone->isChecked ());
-        m_wGraficas->setVisible (false);
-        aVerGraficaDrone->setChecked (false);
-        updateOverlayPosition();
-    });
-
-    // El detalle va dentro del panel de vuelo: abrirlo lo muestra tambien.
-    connect (aDetalleTecnico,&QAction::triggered,[this]()
-    {
-        m_panelVuelo->setDetalleVisible (aDetalleTecnico->isChecked ());
-        if (aDetalleTecnico->isChecked ()) {
-            m_panelVuelo->setVisible (true);
-            aEstadoDrone->setChecked (true);
-        }
-        m_wGraficas->setVisible (false);
-        aVerGraficaDrone->setChecked (false);
-        updateOverlayPosition();
-    });
-
-    connect (aVerGraficaDrone,&QAction::triggered,[this]()
-    {
-        m_wGraficas->setVisible (aVerGraficaDrone->isChecked ());
-        m_panelVuelo->setVisible (false);
-        aEstadoDrone->setChecked (false);
-    });
-
-    aLogger = new QAction(tr("&Logger"), mPrincipal);
-    aLogger->setStatusTip(tr("Logger de la app"));
-
-    connect(aLogger, &QAction::triggered, [=](){
-        LogHandler& logHandler = LogHandler::getInstance();
-        logHandler.appendLogMessage("Visibilidad");
-        logHandler.setLogHandlerVisible (logHandler.isHidden ());
-    });
-}
-
-void CControladora::createToolBar()
-{
-    toolBar = mPrincipal->addToolBar ("Barra de Herramientas");
-    toolBar->setMovable (false);
-
-    aDistancia =  toolBar->addAction (Iconos::regla(),"Distancia");
-    aDistancia->setCheckable (true);
-    aDistancia->setChecked (false);
-    toolBar->addSeparator ();
-
-    aLupa =  toolBar->addAction (Iconos::lupaArea(),"ZoomArea");
-    aLupa->setCheckable (true);
-    aLupa->setChecked (false);
-    aLupaMas =  toolBar->addAction (Iconos::lupaMas(),"ZoomMas");
-    aLupaMen =  toolBar->addAction (Iconos::lupaMenos(),"ZoomMen");
-    toolBar->addSeparator ();
-
-    aPoligono =  toolBar->addAction (Iconos::poligono(),"Polígono");
-
-}
 
 void CControladora::conecciones()
 {
@@ -605,7 +416,8 @@ void CControladora::conecciones()
     connect (m_wConexion,&Widget_Conexion::conectado, this,&CControladora::Conectado );
 
     crearEsperasDeAcuse();
-    crearIndicadorEnlace();
+    m_barraEstado = new BarraEstado(mPrincipal->statusBar (), m_wConexion->serialManager (), m_panelVuelo,
+                                    alturaWorkerPTR.get (), this);
     connect (m_wMandos,&Widget_Mandos::enviaMandosDron, this, &CControladora::enviarMandos);
     connect (m_wGanancias,&Widget_Ganancias_Control::enviaMandosDron, this, &CControladora::enviarMandos);
 
@@ -651,81 +463,11 @@ void CControladora::conecciones()
         logHandler.setVisible (visible);
     });
 
-    // Posicion del raton y cota del terreno en la barra de estado (antes iban
-    // al log en cada movimiento del raton).
-    // La cota se lee de disco: se pide solo cuando el raton se para (150 ms),
-    // no en cada movimiento, para no frenar el arrastre del mapa.
-    m_timerCota = new QTimer(this);
-    m_timerCota->setSingleShot (true);
-    m_timerCota->setInterval (150);
-    connect(m_timerCota, &QTimer::timeout, [this]()
-    {
-        auto alt = alturaWorkerPTR->obtenerAltura (m_posRaton.latitude (),m_posRaton.longitude ());
-        m_lPosicionRaton->setText (QString("Lat: %1  Lon: %2  Alt: %3 m")
-                                   .arg (m_posRaton.latitude (),0,'f',6)
-                                   .arg (m_posRaton.longitude (),0,'f',6)
-                                   .arg (alt));
-    });
-    connect(m_mapa, &MapaMision::posicionRaton,[this](const QGeoCoordinate &coord)
-    {
-        m_posRaton = coord;
-        m_lPosicionRaton->setText (QString("Lat: %1  Lon: %2")
-                                   .arg (coord.latitude (),0,'f',6)
-                                   .arg (coord.longitude (),0,'f',6));
-        m_timerCota->start ();
-    });
-
-    connect(m_mapa, &MapaMision::medidaTerminada,[this](double rumbo, double distancia)
-    {
-        mPrincipal->statusBar ()->showMessage (QString("Azimut: %1°  Distancia: %2 m")
-                                               .arg (rumbo,0,'f',1)
-                                               .arg (distancia,0,'f',1));
-    });
-
-    connect(alturaWorkerPTR.get (), &AlturaWorker::alturaActualizada, [](qint16 altura) {
-    });
+    // Posicion del raton y cota del terreno en la barra de estado.
+    connect(m_mapa, &MapaMision::posicionRaton, m_barraEstado, &BarraEstado::posicionRaton);
 
     connect(m_mapa, &MapaMision::puntoRutaMovido,
             m_wPuntos, &Widget_Puntos::onPointMoved);
-
-    connect(mPrincipal,&Ci_Principal::resize,[this](){
-        updateOverlayPosition();
-    });
-
-    ////acciones mapa en barra de herramientas
-    connect (aDistancia,&QAction::triggered,[this](bool checked)
-    {
-        m_mapa->medirDistancia (checked);
-        aLupa->setChecked (false);
-    });
-
-    connect (aLupa,&QAction::triggered,[this](bool checked)
-    {
-        m_mapa->zoomArea (checked);
-        aDistancia->setChecked (false);
-    });
-
-    connect (m_mapa,&MapaMision::zoomAreaTerminado ,[this]()
-    {
-        aLupa->setChecked (false);
-    });
-
-    connect (aLupaMas,&QAction::triggered,[this]()
-    {
-        m_mapa->zoomMas ();
-    });
-
-    connect (aLupaMen,&QAction::triggered,[this]()
-    {
-        m_mapa->zoomMenos ();
-    });
-
-    connect (aPoligono,&QAction::triggered,[this]()
-    {
-        m_mapa->dibujarPoligono ();
-        aDistancia->setChecked (false);
-        aLupa->setChecked (false);
-    });
 
     // Acuse de recibo del plan de vuelo
     connect(m_wConexion->serialManager(), &SerialManager::si_AcuseReciboUVW,
@@ -773,35 +515,6 @@ void CControladora::conecciones()
     connect(m_wPuntos, &Widget_Puntos::sI_cancelarSeleccionPuntoInicial, [this]() {
         m_esperandoPuntoInicial = false;
     });
-
-    connect(this, &CControladora::rutasActualizadas, this, &CControladora::actualizarMenuRutas);
-
-    // Sincronizar menú con cambios de visibilidad desde el botón de la ventana de rutas
-    connect(m_wPuntos, &Widget_Puntos::sI_visibilidadCambiada,
-            this, [this](const QString &routeName, bool visible)
-    {
-        if (routeName == m_wPuntos->getModelo()->getCurrentRouteName()) {
-            for (auto it = m_actionToRoute.begin(); it != m_actionToRoute.end(); ++it) {
-                it.key()->setChecked(it.value() == routeName && visible);
-            }
-            // Actualizar "Ocultar ruta": marcada si la ruta está oculta
-            if (a_ocultarRutaAction) {
-                a_ocultarRutaAction->setChecked(!visible);
-            }
-        }
-    });
-
-    // Sincronizar menú con selección desde el combo de la ventana de rutas
-    connect(m_wPuntos, &Widget_Puntos::sI_rutaSeleccionada,
-            this, [this](const QString &routeName)
-    {
-        bool visible = m_wPuntos->isRouteVisible();
-        for (auto it = m_actionToRoute.begin(); it != m_actionToRoute.end(); ++it) {
-            it.key()->setChecked(it.value() == routeName && visible);
-        }
-    });
-
-    connect(m_wPuntos, &Widget_Puntos::sI_rutasModificadas, this, &CControladora::actualizarMenuRutas);
 }
 
 // Vuelve a pedir los drones de Control de objetivo, y con ellos los vuelos
@@ -1004,177 +717,11 @@ void CControladora::on_IniciarCO()
     m_ControlObjetivo = true;
 }
 
-void CControladora::actualizarMenuRutas()
-{
-    if (!mMenuMostrarRutas || !m_rutasActionGroup) return;
-
-    // Desconectar grupo para evitar señales durante la limpieza
-    disconnect(m_rutasActionGroup, &QActionGroup::triggered,
-               this, &CControladora::onRouteActionTriggered);
-
-    // Limpiar menú y grupo
-    mMenuMostrarRutas->clear();
-    QList<QAction*> oldActions = m_rutasActionGroup->actions();
-    for (QAction *a : oldActions) {
-        m_rutasActionGroup->removeAction(a);
-        delete a;   // las acciones fueron creadas con new
-    }
-    m_actionToRoute.clear();
-
-    // --- NUEVO: Crear acción "Ocultar ruta" ---
-    a_ocultarRutaAction = new QAction(tr("Ocultar ruta"), this);
-    a_ocultarRutaAction->setCheckable(true);
-    a_ocultarRutaAction->setActionGroup(m_rutasActionGroup);
-    mMenuMostrarRutas->addAction(a_ocultarRutaAction);
-    mMenuMostrarRutas->addSeparator();
-
-    // Consultar tablas de rutas (excluyendo tablas internas)
-    QSqlQuery query("SELECT name FROM sqlite_master "
-                    "WHERE type='table' AND name NOT LIKE 'sqlite_%' "
-                    "AND name NOT LIKE 'drones' AND name NOT LIKE 'rutas_metadata'");
-    while (query.next()) {
-        QString routeName = query.value(0).toString();
-        QAction *action = new QAction(routeName, this);
-        action->setCheckable(true);
-        action->setActionGroup(m_rutasActionGroup);
-        mMenuMostrarRutas->addAction(action);
-        m_actionToRoute[action] = routeName;
-    }
-
-    // Determinar el estado actual de la ruta cargada (si existe)
-    QString currentRoute = m_wPuntos ? m_wPuntos->getModelo()->getCurrentRouteName() : QString();
-    bool anyVisible = false;
-    if (!currentRoute.isEmpty() && m_wPuntos) {
-        anyVisible = m_wPuntos->isRouteVisible();
-        // Marcar la acción correspondiente a la ruta actual según su visibilidad
-        for (auto it = m_actionToRoute.begin(); it != m_actionToRoute.end(); ++it) {
-            if (it.value() == currentRoute) {
-                it.key()->setChecked(anyVisible);
-            } else {
-                it.key()->setChecked(false);
-            }
-        }
-    }
-
-    // Establecer el estado de "Ocultar ruta": marcado si hay ruta cargada y está oculta
-    if (a_ocultarRutaAction) {
-        a_ocultarRutaAction->setChecked(!anyVisible && !currentRoute.isEmpty());
-    }
-
-    // Reconectar el grupo (una sola conexión para todas las acciones)
-    connect(m_rutasActionGroup, &QActionGroup::triggered,
-            this, &CControladora::onRouteActionTriggered);
-}
-
-void CControladora::onRouteActionTriggered(QAction *action)
-{
-    if (!action || !m_wPuntos) return;
-
-    // Si es la acción "Ocultar ruta", simplemente ocultar
-    if (action == a_ocultarRutaAction) {
-        m_wPuntos->setRouteVisible(false);
-        return;
-    }
-
-    QString routeName = m_actionToRoute.value(action);
-    if (routeName.isEmpty()) return;
-
-    // Cargar la ruta si no es la actual
-    if (m_wPuntos->getModelo()->getCurrentRouteName() != routeName) {
-        m_wPuntos->cargarRuta(routeName);
-    }
-
-    // Sincronizar combo y mostrar
-    m_wPuntos->setCurrentRouteInCombo(routeName, true);
-    m_wPuntos->setRouteVisible(true);
-}
-
-void CControladora::updateOverlayPosition()
-{   
-    if(m_panelVuelo && m_mapa) {
-        // Panel de vuelo (con su detalle) arriba en el centro (los overlays
-        // son hijos del mapa: coordenadas del mapa).
-        const QRect visibleRect = m_mapa->mapa ()->rect();
-        int yPos = visibleRect.top() + 8;
-        m_panelVuelo->adjustSize();
-        // Centrado en lo que deja libre el panel de capas (flota a la derecha),
-        // pero sin salirse por la izquierda si el mapa es estrecho.
-        int libre = visibleRect.width();
-        if (m_flotanteCapas && m_flotanteCapas->isVisible ())
-            libre = m_flotanteCapas->x ();
-        m_panelVuelo->move(qMax(8, (libre - m_panelVuelo->width())/2), yPos);
-    }
-    if(m_wGraficas && m_mapa) {
-        m_wGraficas->setFixedWidth (m_mapa->mapa ()->width () * 0.95);
-        // Calcular posición relativa al área visible
 
 
-        // Ajustar altura si sobrepasa el área
-        QPoint newPos;
-        newPos.setX ((m_mapa->mapa ()->width ()- m_wGraficas->width ())/2);
-        newPos.setY (10);
 
-        m_wGraficas->move(newPos);
-    }
-}
 
-// Panel de rutas flotando abajo, ENCIMA del mapa, como el perfil y el editor
-// de mision de QGroundControl. El mapa no cambia de tamano al abrirlo o
-// cerrarlo: nada se mueve ni se repinta (con un QDockWidget el mapa encogia y
-// crecia y lo que se veia saltaba). Se muestra u oculta con Rutas → Panel de
-// rutas (Ctrl+R) o con su cruz, y conf.ini ([VENTANAS] rutas) lo recuerda.
-void CControladora::crearPanelRutas()
-{
-    m_flotanteRuta = new PanelFlotante(tr("Rutas"), m_mapa->mapa ());
-    m_flotanteRuta->setContenido (m_wPuntos);
 
-    const bool visible = MyQSetting().cargarSetting (Rutas::confIni (), "rutas", "VENTANAS", false).toBool ();
-    m_flotanteRuta->setVisible (visible);
-    aRuta->setChecked (visible);
-    connect (aRuta, &QAction::toggled, this, [this](bool v) {
-        m_flotanteRuta->setVisible (v);
-        colocarPaneles ();
-        MyQSetting().guardarSettings (Rutas::confIni (), "VENTANAS", {{"rutas", v}});
-    });
-    connect (m_flotanteRuta, &PanelFlotante::cerrado, this, [this]() { aRuta->setChecked (false); });
-    colocarPaneles ();
-}
-
-// Coloca los paneles flotantes sobre el mapa: el de rutas abajo, a todo lo
-// ancho; el de capas a la derecha, encima del de rutas si esta abierto. Y le
-// dice al mapa cuanto queda tapado, para que encuadrar y centrar usen la parte
-// que se ve.
-void CControladora::colocarPaneles()
-{
-    if (!m_mapa)
-        return;
-    const QRect r = m_mapa->mapa ()->rect ();
-    const int margen = 8;
-    int abajo = 0, derecha = 0;
-    int techoRuta = r.height ();
-    if (m_flotanteRuta && m_flotanteRuta->isVisible ()) {
-        const int alto = qBound (200, m_flotanteRuta->sizeHint ().height (),
-                                 qMax (200, int(r.height () * 0.5)));
-        techoRuta = r.height () - alto - margen;
-        m_flotanteRuta->setGeometry (margen, techoRuta, r.width () - 2 * margen, alto);
-        m_flotanteRuta->raise ();
-        abajo = alto + margen;
-    }
-    if (m_flotanteCapas && m_flotanteCapas->isVisible ()) {
-        const int ancho = 290;
-        const int alto = qMax (120, techoRuta - 2 * margen);
-        m_flotanteCapas->setGeometry (r.width () - ancho - margen, margen, ancho, alto);
-        m_flotanteCapas->raise ();
-        derecha = ancho + margen;
-    }
-    m_mapa->ponerZonaTapada (abajo, derecha);
-    updateOverlayPosition ();   // el panel de vuelo se centra en lo que queda libre
-}
-
-void CControladora::timerEvent(QTimerEvent *event)
-{
-    // Timer functionality removed - keeping override in header
-}
 
 // Avisa en el log cuando la posicion del dron entra o sale del area de
 // trabajo (y la primera vez). Antes escribia una linea en cada trama: a 10 Hz
@@ -1210,20 +757,13 @@ QString CControladora::dirPaqueteMapa() const
     return settings.cargarSetting(fichero, "paquete", "MAPA", defecto).toString();
 }
 
-// Crea el mapa (libmapa) sobre el paquete de datos, le da al worker de alturas
-// de donde leer la cota y pone en la barra de estado la posicion del raton.
+// Crea el mapa (libmapa) sobre el paquete de datos y le da al worker de
+// alturas de donde leer la cota.
 void CControladora::crearMapa()
 {
     const QString paquete = dirPaqueteMapa();
     m_mapa = new MapaMision(paquete, mPrincipal);
     alturaWorkerPTR->setMapa(m_mapa);
-
-    m_lPosicionRaton = new QLabel(mPrincipal);
-    // Ancho fijo (el del texto mas largo): con el raton moviendose, el numero de
-    // cifras cambia y la barra de estado entera se recolocaba sin parar.
-    m_lPosicionRaton->setFixedWidth (anchoTexto (m_lPosicionRaton,
-        QStringLiteral("Lat: -90.000000  Lon: -180.000000  Alt: -99999 m")));
-    mPrincipal->statusBar()->addPermanentWidget(m_lPosicionRaton);
 
     LogHandler& logHandler = LogHandler::getInstance();
     if (!m_mapa->listo()) {
@@ -1240,99 +780,9 @@ void CControladora::crearMapa()
         logHandler.appendLogMessage("Mapa: " + aviso);
 }
 
-// Claves de [CAPAS] en conf.ini que son listas de ids: se guardan unidas con
-// ';' para distinguir "ninguno" (cadena vacia) de "nunca guardado" (sin clave).
-static bool esListaDeCapas(const QString &clave)
-{
-    return clave != QLatin1String("base") && clave != QLatin1String("hibrido");
-}
 
-// Panel de capas a la derecha, como en la demo de libmapa, y menu Capas con las
-// capas base del paquete. Recupera de conf.ini ([CAPAS]) las capas que se
-// dejaron puestas y ([VENTANAS] capas) si el panel estaba abierto.
-void CControladora::crearPanelCapas()
-{
-    MyQSetting settings;
-    const QString ini = Rutas::confIni();
-    QStringList claves = {"base", "hibrido", "hibrido_ocultos", "fijas"};
-    for (const CapaMapa &b : m_mapa->capasBase())
-        claves.append("ocultos_" + b.id);
-    QVariantMap estado;
-    for (const QString &clave : claves) {
-        const QVariant v = settings.cargarSetting (ini, clave, "CAPAS");
-        if (!v.isValid ())
-            continue;
-        estado.insert (clave, esListaDeCapas (clave)
-                                  ? QVariant(v.toString ().split (';', Qt::SkipEmptyParts))
-                                  : v);
-    }
-    if (!estado.isEmpty ())
-        m_mapa->restaurarCapas (estado);
 
-    // Flotando a la derecha, encima del mapa (como el panel de rutas).
-    m_flotanteCapas = new PanelFlotante(tr("Capas"), m_mapa->mapa ());
-    m_panelCapas = new PanelCapas(m_mapa);
-    m_flotanteCapas->setContenido (m_panelCapas);
-    const bool visible = settings.cargarSetting (ini, "capas", "VENTANAS", false).toBool ();
-    m_flotanteCapas->setVisible (visible);
 
-    aPanelCapas = new QAction(tr("Panel de &capas"), mPrincipal);
-    aPanelCapas->setCheckable (true);
-    aPanelCapas->setChecked (visible);
-    aPanelCapas->setShortcut (QKeySequence(tr("Ctrl+L")));
-    aPanelCapas->setStatusTip (tr("Muestra u oculta el panel de capas del mapa"));
-    connect (aPanelCapas, &QAction::toggled, this, [this](bool v) {
-        m_flotanteCapas->setVisible (v);
-        colocarPaneles ();
-        MyQSetting().guardarSettings (Rutas::confIni (), "VENTANAS", {{"capas", v}});
-    });
-    connect (m_flotanteCapas, &PanelFlotante::cerrado, this, [this]() { aPanelCapas->setChecked (false); });
-
-    // En cola: el aviso puede llegar desde una accion del propio menu, que
-    // actualizarMenuCapas borra al rehacerlo.
-    connect (m_mapa, &MapaMision::capasCambiadas, this, &CControladora::actualizarMenuCapas,
-             Qt::QueuedConnection);
-    connect (m_mapa, &MapaMision::capasCambiadas, this, &CControladora::guardarCapas);
-    actualizarMenuCapas ();
-}
-
-// Menu Capas: una accion por capa base del paquete (la activa marcada) y, al
-// final, el panel de capas. Se conservan los atajos de siempre para la
-// satelital (Ctrl+S) y OSM (Ctrl+O); el resto, Ctrl+1, Ctrl+2...
-void CControladora::actualizarMenuCapas()
-{
-    mCapas->clear ();
-    int n = 0;
-    for (const CapaMapa &b : m_mapa->capasBase()) {
-        QAction *a = mCapas->addAction (b.nombre);
-        a->setCheckable (true);
-        a->setChecked (b.visible);
-        a->setStatusTip (tr("Mapa base: %1").arg (b.nombre));
-        aG_Capas->addAction (a);
-        if (b.id == QLatin1String("satelital"))
-            a->setShortcut (QKeySequence(tr("Ctrl+S")));
-        else if (b.id == QLatin1String("osm"))
-            a->setShortcut (QKeySequence(tr("Ctrl+O")));
-        else if (++n <= 9)
-            a->setShortcut (QKeySequence(QStringLiteral("Ctrl+%1").arg (n)));
-        const QString id = b.id;
-        connect (a, &QAction::triggered, this, [this, id]() { m_mapa->ponerCapaBaseId (id); });
-    }
-    mCapas->addSeparator ();
-    if (aPanelCapas)
-        mCapas->addAction (aPanelCapas);
-}
-
-// Guarda en conf.ini ([CAPAS]) como estan las capas; en otro hilo y solo si
-// algo cambio (MyQSetting).
-void CControladora::guardarCapas()
-{
-    QVariantMap valores = m_mapa->estadoCapas ();
-    for (auto it = valores.begin (); it != valores.end (); ++it)
-        if (esListaDeCapas (it.key ()))
-            it.value () = it.value ().toStringList ().join (';');
-    MyQSetting().guardarSettings (Rutas::confIni (), "CAPAS", valores);
-}
 
 // Pinta (u oculta) en el mapa la ruta del modelo de Widget_Puntos.
 void CControladora::pintarRutaEnMapa(bool visible)
@@ -1439,74 +889,4 @@ void CControladora::marcarCumplidos(const QPointF &cumplir, const QGeoCoordinate
         m_mapa->marcarPuntoCumplido (i);
 }
 
-// Indicador del enlace en la barra de estado: cuenta las tramas de telemetria
-// que llegan y cada 250 ms dice como va (gris sin enlace, ambar esperando o
-// lento, verde bien, rojo sin datos).
-void CControladora::crearIndicadorEnlace()
-{
-    m_reloj.start ();
-    m_lEnlace = new QLabel(mPrincipal);
-    // Ancho fijo, como el resto de la barra: el texto cambia cuatro veces por
-    // segundo («última hace 0,1 s», tramas/s) y la barra no debe bailar.
-    m_lEnlace->setFixedWidth (anchoTexto (m_lEnlace,
-        QStringLiteral("tcp 255.255.255.255:65535 · 100 tramas/s · última hace 10,0 s"), true) + 16);
-    mPrincipal->statusBar ()->insertPermanentWidget (0, m_lEnlace);
-    // Al lado, cuanto lleva abierto el enlace (y, al cerrarlo, cuanto duro).
-    m_lTiempoConexion = new QLabel(mPrincipal);
-    m_lTiempoConexion->setToolTip (tr("Tiempo que lleva abierto el enlace con el dron"));
-    m_lTiempoConexion->setStyleSheet (QStringLiteral("QLabel { padding: 1px 8px; font-weight: bold; }"));
-    m_lTiempoConexion->setFixedWidth (anchoTexto (m_lTiempoConexion,
-        QStringLiteral("Última conexión 000:00:00"), true) + 16);
-    mPrincipal->statusBar ()->insertPermanentWidget (1, m_lTiempoConexion);
 
-    SerialManager *enlace = m_wConexion->serialManager ();
-    connect (enlace, &SerialManager::newTramaConstanteReceived, this,
-             [this]() { m_monitor.registrarTrama (m_reloj.elapsed ()); });
-    connect (enlace, &SerialManager::newCuadropteros, this,
-             [this]() { m_monitor.registrarTrama (m_reloj.elapsed ()); });
-
-    m_timerEnlace = new QTimer(this);
-    connect (m_timerEnlace, &QTimer::timeout, this, &CControladora::refrescarIndicadorEnlace);
-    m_timerEnlace->start (250);
-    refrescarIndicadorEnlace ();
-}
-
-// Texto y color del indicador segun el estado del enlace. Al perder los datos
-// (mas de 3 s sin tramas): rojo, aviso en el panel de vuelo, pitido (y otro
-// cada 5 s mientras dure) y nota en el log; al recuperarlos, nota en el log.
-void CControladora::refrescarIndicadorEnlace()
-{
-    const qint64 ahora = m_reloj.elapsed ();
-    const MonitorEnlace::Estado e = m_monitor.estado (ahora);
-
-    QString fondo = QStringLiteral("#616161"), letra = QStringLiteral("white");
-    switch (e) {
-    case MonitorEnlace::Estado::Desconectado: break;
-    case MonitorEnlace::Estado::Esperando:
-    case MonitorEnlace::Estado::Lento:   fondo = QStringLiteral("#ffb300"); letra = QStringLiteral("black"); break;
-    case MonitorEnlace::Estado::Bien:    fondo = QStringLiteral("#2e7d32"); break;
-    case MonitorEnlace::Estado::Perdido: fondo = QStringLiteral("#c62828"); break;
-    }
-    m_lEnlace->setText (m_monitor.texto (ahora));
-    m_lTiempoConexion->setText (m_monitor.textoTiempo (ahora));
-    m_lEnlace->setStyleSheet (QStringLiteral("QLabel { background: %1; color: %2; padding: 1px 8px;"
-                                             " border-radius: 3px; font-weight: bold; }")
-                                  .arg (fondo, letra));
-
-    LogHandler& logHandler = LogHandler::getInstance ();
-    if (e == MonitorEnlace::Estado::Perdido) {
-        m_panelVuelo->setAviso (tr("SIN DATOS DEL DRON hace %1 s")
-                                    .arg (m_monitor.msDesdeUltima (ahora) / 1000));
-        if (m_estadoEnlace != MonitorEnlace::Estado::Perdido || ahora - m_ultimoPitido > 5000) {
-            QApplication::beep ();
-            m_ultimoPitido = ahora;
-        }
-        if (m_estadoEnlace != MonitorEnlace::Estado::Perdido)
-            logHandler.appendLogMessage ("Enlace: sin datos del dron (" + m_monitor.descripcion () + ")");
-    } else {
-        m_panelVuelo->setAviso (QString());
-        if (m_estadoEnlace == MonitorEnlace::Estado::Perdido && e == MonitorEnlace::Estado::Bien)
-            logHandler.appendLogMessage ("Enlace: datos recuperados");
-    }
-    m_estadoEnlace = e;
-}

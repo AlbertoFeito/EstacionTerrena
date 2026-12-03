@@ -71,6 +71,9 @@ SOURCES += \
     Planificacion/InformeRuta.cpp \
     Planificacion/ModeloRuta.cpp \
     Planificacion/RoutePlanner.cpp \
+    Ventana/BarraEstado.cpp \
+    Ventana/MenusEstacion.cpp \
+    Ventana/PanelesMapa.cpp \
     Widgets/VentanaInforme.cpp \
     Widgets/VentanaPropuestas.cpp \
     Widgets/Widget_Puntos.cpp \
@@ -128,6 +131,9 @@ HEADERS += \
     Planificacion/InformeRuta.h \
     Planificacion/ModeloRuta.h \
     Planificacion/RoutePlanner.h \
+    Ventana/BarraEstado.h \
+    Ventana/MenusEstacion.h \
+    Ventana/PanelesMapa.h \
     Widgets/VentanaInforme.h \
     Widgets/VentanaPropuestas.h \
     Widgets/Widget_Puntos.h \

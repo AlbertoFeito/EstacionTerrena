@@ -32,6 +32,24 @@ hacer una, se borra de aquí y se cuenta en `BITACORA.md`.
   enlace (el simulador sigue diciendo el régimen y la misión de antes), y si
   sale de ahí con unos mandos nuevos, como hace el simulador (§11).
 
+## Fallos por investigar
+
+- **La estación se cae a veces al arrancar** con «malloc(): unaligned tcache
+  (o fastbin) chunk detected», en la nube (Qt 6.4.2 de Linux, pantalla
+  virtual Xvfb). Visto en `main` antes de §36: unas 3 de cada 66 veces, sobre
+  todo al relanzarla un segundo después de cerrarla; tras §36, 1 de unos 45.
+  Lo que se sabe:
+  - aborta en el hilo principal reservando memoria (un texto, al recolocar la
+    ventana): el montón ya estaba dañado de antes, la pila no dice quién;
+  - con AddressSanitizer en la estación no sale en 38 arranques, y valgrind
+    solo da las falsas alarmas conocidas de Qt (lecturas de 16 bytes) antes de
+    que lo corten: apunta a código sin instrumentar (libmapa o Qt);
+  - al arrancar trabajan en otros hilos libmapa (dos hilos con su bucle y el
+    grupo de hilos de Qt) y la escritura de `conf.ini` (`MyQSetting`, que
+    espera a que acabe antes de leer).
+  Siguiente paso: compilar también libmapa con AddressSanitizer, o probar
+  ThreadSanitizer. Antes, saber si pasa en el PC (Qt 6.11, Windows).
+
 ## Mapa
 
 - **Guardar los polígonos del operador**: con `autosaveFeatures = false` no se
@@ -59,11 +77,12 @@ hacer una, se borra de aquí y se cuenta en `BITACORA.md`.
 1. ~~Orden del repo~~: hecho en §12.
 2. ~~Fallos vistos~~: hechos en §13.
 3. ~~Protocolo en un módulo aparte con tests~~: hecho en §4 (`Protocolo/Tramas`).
-4. **Partir las clases grandes**: `CControladora` (UI, menús, protocolo,
-   gráficas y BD en una) y `Widget_Puntos` (unas 3.900 líneas).
+4. ~~Partir las clases grandes~~: `CControladora` (UI, menús, protocolo,
+   gráficas y BD en una) y `Widget_Puntos` (unas 3.900 líneas). Hecho:
    - ~~Telemetría~~: sacada en §27 (`Protocolo/Telemetria` y `VistaTelemetria`;
      con ella se fue el vector de índices `m_ParametrosValues`).
-   - Menús y paneles de `CControladora`.
+   - ~~Menús y paneles de `CControladora`~~: sacados en §36 (`Ventana/MenusEstacion`,
+     `PanelesMapa` y `BarraEstado`).
    - ~~`Widget_Puntos`~~: partido en §28 (`Planificacion/RoutePlanner`,
      `ModeloRuta` y `CaracteristicasDron`).
 5. ~~Código muerto~~: quitado en §17 (`Reporte/` se queda: lo usa «Imprimir»).
