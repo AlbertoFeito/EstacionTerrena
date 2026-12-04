@@ -32,24 +32,6 @@ hacer una, se borra de aquí y se cuenta en `BITACORA.md`.
   enlace (el simulador sigue diciendo el régimen y la misión de antes), y si
   sale de ahí con unos mandos nuevos, como hace el simulador (§11).
 
-## Fallos por investigar
-
-- **La estación se cae a veces al arrancar** con «malloc(): unaligned tcache
-  (o fastbin) chunk detected», en la nube (Qt 6.4.2 de Linux, pantalla
-  virtual Xvfb). Visto en `main` antes de §36: unas 3 de cada 66 veces, sobre
-  todo al relanzarla un segundo después de cerrarla; tras §36, 1 de unos 45.
-  Lo que se sabe:
-  - aborta en el hilo principal reservando memoria (un texto, al recolocar la
-    ventana): el montón ya estaba dañado de antes, la pila no dice quién;
-  - con AddressSanitizer en la estación no sale en 38 arranques, y valgrind
-    solo da las falsas alarmas conocidas de Qt (lecturas de 16 bytes) antes de
-    que lo corten: apunta a código sin instrumentar (libmapa o Qt);
-  - al arrancar trabajan en otros hilos libmapa (dos hilos con su bucle y el
-    grupo de hilos de Qt) y la escritura de `conf.ini` (`MyQSetting`, que
-    espera a que acabe antes de leer).
-  Siguiente paso: compilar también libmapa con AddressSanitizer, o probar
-  ThreadSanitizer. Antes, saber si pasa en el PC (Qt 6.11, Windows).
-
 ## Rutas
 
 - En **Repetir misión** el dron vuelve de P10 a P1 y empieza otra vez: la

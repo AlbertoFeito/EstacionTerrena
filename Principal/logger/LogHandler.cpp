@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QTimer>
 #include <QTextStream>
+#include <QThread>
 #include <iostream>
 
 /************************************************************************************************************
@@ -164,8 +165,11 @@ void LogHandlerPrivate::makeSureLogDirectory() const {
     }
 }
 
+// Ultimo mensaje que paso por el manejador (con el cerrojo: lo escribe
+// cualquier hilo).
 QString LogHandlerPrivate::getlogtext()
 {
+    QMutexLocker locker(&LogHandlerPrivate::logMutex);
     return logtext;
 }
 
@@ -259,10 +263,13 @@ QString LogHandler::getLastMsg() const
     return QString();
 }
 
+// Anade una linea a la ventana del log. La llama el manejador de mensajes,
+// que corre en el hilo que hizo el qDebug (p. ej. el lector de teselas de
+// libmapa): por eso va por appendLogMessage, que lleva la linea al hilo de la
+// ventana.
 void LogHandler::updateLogText(const QString &msg)
 {
-    LogHandler &instance = getInstance ();
-    instance.appendPlainText (msg);
+    getInstance ().appendLogMessage (msg);
 }
 
 void LogHandler::uninstallMessageHandler() {
@@ -271,8 +278,20 @@ void LogHandler::uninstallMessageHandler() {
     delete d;
     d = nullptr;
 }
+// Anade una linea al final de la ventana del log, desde cualquier hilo. Un
+// widget solo se toca desde su hilo: si llega de otro, se le encola. Antes el
+// manejador de mensajes la anadia directamente desde el hilo de quien
+// escribia, y el documento de texto de la ventana se modificaba a la vez que
+// el hilo de la interfaz maquetaba texto: corrompia la memoria y la estacion
+// se caia a veces al arrancar («malloc(): unaligned tcache chunk detected»),
+// justo cuando el lector de teselas de libmapa escribe sus mensajes.
 void LogHandler::appendLogMessage(const QString &message) {
-    this->appendPlainText(message); // Añade el mensaje al final del QPlainTextEdit
+    if (QThread::currentThread() == thread()) {
+        appendPlainText(message);
+        return;
+    }
+    QMetaObject::invokeMethod(this, [this, message]() { appendPlainText(message); },
+                              Qt::QueuedConnection);
 }
 
 void LogHandler::setLogHandlerVisible(bool visible)

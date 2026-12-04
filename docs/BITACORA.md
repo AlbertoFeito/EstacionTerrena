@@ -1683,3 +1683,53 @@ cerrar la estación. Estaba aparcado en `PENDIENTES.md`.
     Menú → Cerrar y, al volver a abrir, el polígono seguía ahí;
   - con «Ver en el mapa» la ruta se pintó, y el fichero siguió con una sola
     entidad y dos capas (`General` y `Dibujos`).
+
+## 38. La caída al arrancar: el log se escribía desde otros hilos
+
+**Síntoma.** La estación se caía a veces al arrancar con «malloc(): unaligned
+tcache chunk detected». Pasaba unas 3 veces de cada 66 en la nube, sobre todo
+justo después de los mensajes del lector de teselas de libmapa. Estaba en
+`PENDIENTES.md`, «Fallos por investigar» (§36).
+
+**Cómo se encontró.**
+- Con AddressSanitizer en la estación **y en libmapa**: 40 arranques limpios.
+- valgrind, dejándolo llegar al final del arranque: nada real.
+- ThreadSanitizer: sin un Qt instrumentado no ve los cerrojos de Qt y da
+  sobre todo falsas alarmas.
+- Que desapareciera con todas estas herramientas, que cambian los tiempos,
+  apuntaba a una carrera entre hilos. Dos pruebas lo confirmaron:
+  - con la memoria liberada rellenada de basura
+    (`GLIBC_TUNABLES=glibc.malloc.perturb=165`), la caída pasó a 6 de cada 50
+    arranques;
+  - en una sola CPU (`taskset -c 0`), 0 de 50.
+- La pila de gdb en el fallo: el hilo principal maquetando texto
+  (`QTextEngine::itemize`) y los demás hilos parados. El montón ya estaba
+  roto de antes.
+
+**La causa.** `LogHandler` instala el manejador de mensajes de Qt, que recibe
+los `qDebug`/`qInfo` de **todos** los hilos. El manejador añadía cada línea a
+la ventana del log (`QPlainTextEdit::appendPlainText`) desde el hilo que
+escribía. Su cerrojo solo ordena a los que escriben; el hilo de la interfaz
+no lo toma para pintar. Así que, cuando el lector de teselas de libmapa
+escribía `"satelital" z 3 pedidas 9 obtenidas 0`, el documento de texto de
+la ventana se modificaba desde ese hilo mientras la interfaz maquetaba texto.
+Un widget solo se puede tocar desde su hilo.
+
+**El arreglo.** `appendLogMessage` comprueba el hilo:
+- si se llama desde el hilo de la ventana, añade la línea al momento, como
+  siempre;
+- si se llama desde otro, la encola a ese hilo (`QMetaObject::invokeMethod`
+  con `Qt::QueuedConnection`).
+
+El manejador pasa por ahí. La escritura en `log.txt` y en la consola no
+cambia: sigue en el hilo que escribe, bajo el cerrojo. `getlogtext` también
+toma el cerrojo, porque cualquier hilo escribe `logtext`.
+
+**Comprobado.**
+- Test nuevo `test_log`. Desde otro hilo hace 200 `qDebug` y 200
+  `appendLogMessage` mientras la interfaz escribe las suyas, y comprueba que
+  las del otro hilo no entran hasta que la interfaz atiende sus eventos.
+  Con el `LogHandler` antiguo, la prueba ni siquiera termina.
+- Pasan las 127 pruebas.
+- La prueba que antes daba 6 caídas en 50 (cuatro CPU, memoria rellenada):
+  **0 en 60 arranques**.
