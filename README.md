@@ -213,7 +213,6 @@ simulador en COM6 y la estación en COM5) o `socat` en Linux.
 - **`docs/Manual de usuario EstacionTerrena.docx`**: el manual de usuario en Word,
   para editarlo. Sale de `docs/MANUAL.html` (también en PDF,
   `docs/EstacionTerrena_Manual.pdf`) con `herramientas/manual_docx.py` y
-  `herramientas/manual_docx.js`; las capturas están en `docs/manual/`. El
-  `Manual de usuario EstacionTerrena.docx` de la raíz es el de 2024.
+  `herramientas/manual_docx.js`; las capturas están en `docs/manual/`.
 - `docs/BITACORA.md`: qué se ha hecho y por qué.
 - `docs/PENDIENTES.md`: lo que queda (fase de mejora del código).

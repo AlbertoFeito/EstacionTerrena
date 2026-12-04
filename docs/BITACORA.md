@@ -1954,3 +1954,8 @@ momento.
   - al reabrir, el polígono borrado sigue borrado.
 - El `.docx` pasa el validador de OOXML y se ve bien convertido a PDF con
   LibreOffice (31 páginas).
+
+Después, a petición del usuario, se borró el manual de 2024 de la raíz
+(`Manual de usuario EstacionTerrena.docx`): estaba desactualizado y sus
+apartados de requisitos e instalación estaban vacíos. Queda en el historial de
+git (primer commit). El manual es ahora el de `docs/`.
