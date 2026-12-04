@@ -41,6 +41,7 @@ private:
     void actualizarMenuCapas();
     void actualizarMenuRutas();
     void rutaElegida(QAction *accion);
+    void borrarDibujos();
 
     Ci_Principal *m_ventana = nullptr;
     MapaMision *m_mapa = nullptr;
@@ -55,7 +56,7 @@ private:
     QAction *aGestionarDrones = nullptr;
     QAction *aLogger = nullptr;
     QAction *aDistancia = nullptr, *aLupa = nullptr, *aLupaMas = nullptr, *aLupaMen = nullptr,
-            *aPoligono = nullptr;
+            *aPoligono = nullptr, *aEditarDibujos = nullptr, *aBorrarDibujos = nullptr;
 
     // Menu Capas: una accion por capa base del paquete (se rehace con
     // actualizarMenuCapas) y el interruptor del panel de capas.

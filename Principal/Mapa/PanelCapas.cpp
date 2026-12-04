@@ -10,7 +10,7 @@
 
 namespace {
 // Que es cada elemento del arbol (se guarda en Qt::UserRole).
-enum Tipo { Grupo = 0, Base, GrupoBase, Hibrido, GrupoHibrido, Fija };
+enum Tipo { Grupo = 0, Base, GrupoBase, Hibrido, GrupoHibrido, Fija, Dibujos };
 const int RolTipo = Qt::UserRole;
 const int RolId = Qt::UserRole + 1;
 const int RolBaseDe = Qt::UserRole + 2;   // de que base cuelga un grupo
@@ -33,7 +33,7 @@ PanelCapas::PanelCapas(MapaMision *mapa, QWidget *padre)
     m_arbol->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     caja->addWidget(m_arbol, 1);
 
-    auto *nota = new QLabel(tr("Solo las capas del paquete de mapas (mapa.json)."));
+    auto *nota = new QLabel(tr("Las capas del paquete de mapas (mapa.json) y las zonas que dibuja el operador."));
     nota->setStyleSheet(QStringLiteral("color: #9e9e9e; font-size: 10px;"));
     nota->setWordWrap(true);
     caja->addWidget(nota);
@@ -42,6 +42,8 @@ PanelCapas::PanelCapas(MapaMision *mapa, QWidget *padre)
     // En cola: el aviso llega a menudo desde casillaCambiada, y rehacer el
     // arbol ahi mismo borraria el elemento que Qt esta tratando.
     connect(m_mapa, &MapaMision::capasCambiadas, this, &PanelCapas::reconstruir,
+            Qt::QueuedConnection);
+    connect(m_mapa, &MapaMision::dibujosCambiados, this, &PanelCapas::reconstruir,
             Qt::QueuedConnection);
     reconstruir();
 }
@@ -112,6 +114,13 @@ void PanelCapas::reconstruir()
             casilla(gEncima, c.nombre, Fija, c.id, c.visible);
         gEncima->setExpanded(true);
     }
+
+    // Lo que dibuja el operador: apagado no se ve ni cuenta como zona a evitar.
+    QTreeWidgetItem *gOperador = nuevoGrupo(tr("Del operador"), tr("Lo que se dibuja con el botón de polígono"));
+    QTreeWidgetItem *dib = casilla(gOperador, tr("Zonas dibujadas (%1)").arg(m_mapa->numeroDibujos()),
+                                   Dibujos, QString(), m_mapa->dibujosVisibles());
+    dib->setToolTip(0, tr("Polígonos dibujados en el mapa. «Proponer ruta» los evita mientras se ven."));
+    gOperador->setExpanded(true);
 }
 
 // Casilla cambiada: la capa base va como un radio (marcar una desmarca las
@@ -141,6 +150,9 @@ void PanelCapas::casillaCambiada(QTreeWidgetItem *item, int columna)
         break;
     case Fija:
         m_mapa->ponerCapaFijaVisible(id, on);
+        break;
+    case Dibujos:
+        m_mapa->ponerDibujosVisibles(on);
         break;
     default:
         break;

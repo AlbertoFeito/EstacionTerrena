@@ -113,6 +113,11 @@ MapaMision::MapaMision(const QString &paquete, QWidget *padre, const QString &fi
     });
     connect(m_mapa, &MapWidget::measurementFinished, this,
             [this](const Measurement &m) { emit medidaTerminada(m.azimuthDegrees, m.distanceMeters); });
+    // El numero de dibujos cambia al dibujar o borrar (el panel de capas lo
+    // muestra).
+    connect(m_mapa, &MapWidget::interactionBlocked, this, &MapaMision::avisoEdicion);
+    connect(m_mapa, &MapWidget::featureAdded, this, &MapaMision::avisarSiCambianDibujos);
+    connect(m_mapa, &MapWidget::featureRemoved, this, &MapaMision::avisarSiCambianDibujos);
     connect(m_mapa, &MapWidget::featureCreated, this, [this]() {
         if (m_mapa->activeTool() == MapTool::DrawPolygon)
             m_mapa->setActiveTool(MapTool::None);
@@ -950,12 +955,14 @@ void MapaMision::refrescarAnillos()
 // Herramienta Medir (distancia y marcacion entre dos clics) o Navegar.
 void MapaMision::medirDistancia(bool activa)
 {
+    salirDeEdicion();
     m_mapa->setActiveTool(activa ? MapTool::Measure : MapTool::None);
 }
 
 // Herramienta de ampliar por recuadro; al terminar vuelve sola a Navegar.
 void MapaMision::zoomArea(bool activa)
 {
+    salirDeEdicion();
     m_mapa->setActiveTool(activa ? MapTool::AreaZoom : MapTool::None);
 }
 
@@ -974,8 +981,90 @@ void MapaMision::zoomMenos()
 // Dibujar un poligono en la capa de dibujos (doble clic o Enter lo cierra).
 void MapaMision::dibujarPoligono()
 {
+    salirDeEdicion();
     m_mapa->setActiveFeatureLayer(kCapaDibujos);
     m_mapa->setActiveTool(MapTool::DrawPolygon);
+}
+
+// Editar los dibujos con la herramienta de libmapa. La ruta se vuelve no
+// seleccionable mientras tanto: la herramienta edita cualquier capa que se
+// pueda elegir, y con Supr podria quitarle un punto a la ruta (que tiene que
+// tener 10) o moverlo sin que se enterase el panel de rutas.
+void MapaMision::editarDibujos(bool activa)
+{
+    if (!activa) {
+        salirDeEdicion();
+        return;
+    }
+    m_mapa->setActiveFeatureLayer(kCapaDibujos);
+    m_mapa->setFeatureLayerSelectable(kCapaRuta, false);
+    m_mapa->setActiveTool(MapTool::EditFeature);
+    m_mapa->setFocus();   // para que Supr llegue al mapa sin tener que pinchar antes
+}
+
+// true con la herramienta de editar dibujos puesta.
+bool MapaMision::editandoDibujos() const
+{
+    return m_mapa->activeTool() == MapTool::EditFeature;
+}
+
+// Deja la herramienta de editar (si estaba): suelta la seleccion, devuelve a
+// la ruta sus puntos arrastrables y avisa para desmarcar el boton. La llaman
+// las otras herramientas antes de ponerse.
+void MapaMision::salirDeEdicion()
+{
+    if (!editandoDibujos())
+        return;
+    m_mapa->clearSelection();
+    m_mapa->setActiveTool(MapTool::None);
+    m_mapa->setFeatureLayerSelectable(kCapaRuta, true);
+    emit edicionDibujosTerminada();
+}
+
+// Entidades de la capa de dibujos.
+int MapaMision::numeroDibujos() const
+{
+    return m_mapa->featuresInLayer(kCapaDibujos).size();
+}
+
+// Vacia la capa de dibujos. El guardado automatico lo lleva al fichero.
+void MapaMision::borrarDibujos()
+{
+    m_mapa->clearSelection();
+    m_mapa->clearFeatureLayer(kCapaDibujos);
+    avisarSiCambianDibujos();
+}
+
+// Avisa (dibujosCambiados) solo si ha cambiado el numero de dibujos: repintar
+// la ruta quita y pone entidades a cada rato y no hace falta rehacer el panel.
+void MapaMision::avisarSiCambianDibujos()
+{
+    const int n = numeroDibujos();
+    if (n == m_numeroDibujos)
+        return;
+    m_numeroDibujos = n;
+    emit dibujosCambiados();
+}
+
+// Si la capa de dibujos esta encendida.
+bool MapaMision::dibujosVisibles() const
+{
+    for (const LayerInfo &capa : m_mapa->featureLayers())
+        if (capa.id == kCapaDibujos)
+            return capa.visible;
+    return false;
+}
+
+// Enciende o apaga la capa de dibujos. Apagada, tampoco cuenta para
+// «Proponer ruta» (ver zonasDibujadas).
+void MapaMision::ponerDibujosVisibles(bool visibles)
+{
+    if (visibles == dibujosVisibles())
+        return;
+    if (!visibles)
+        salirDeEdicion();
+    m_mapa->setFeatureLayerVisible(kCapaDibujos, visibles);
+    emit capasCambiadas();
 }
 
 // Centra en \a pos la parte del mapa que se ve (sin lo que tapan los paneles

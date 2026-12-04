@@ -14,6 +14,8 @@
 #include <QMenuBar>
 #include <QSqlQuery>
 #include <QStatusBar>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QToolBar>
 #include <logger/LogHandler.h>
 
@@ -182,6 +184,18 @@ void MenusEstacion::crearBarraHerramientas()
     toolBar->addSeparator ();
 
     aPoligono = toolBar->addAction (Iconos::poligono(), "Polígono");
+    aPoligono->setToolTip (tr("Dibujar un polígono (zona a evitar): clic en cada vértice, doble clic o Intro lo cierra"));
+    aEditarDibujos = toolBar->addAction (Iconos::editarDibujos(), tr("Editar dibujos"));
+    aEditarDibujos->setCheckable (true);
+    aEditarDibujos->setToolTip (tr("Editar los polígonos dibujados: clic para elegir uno, arrastrar para moverlo "
+                                   "o mover un vértice, Supr para borrar el vértice o el polígono"));
+    aBorrarDibujos = toolBar->addAction (Iconos::papelera(), tr("Borrar todos los dibujos"));
+    aBorrarDibujos->setToolTip (tr("Borrar todos los polígonos dibujados"));
+
+    aDistancia->setToolTip (tr("Medir distancia y azimut entre dos clics"));
+    aLupa->setToolTip (tr("Ampliar el recuadro que se arrastre"));
+    aLupaMas->setToolTip (tr("Acercar"));
+    aLupaMen->setToolTip (tr("Alejar"));
 }
 
 // Lo que hace cada herramienta en el mapa, la medida en la barra de estado y
@@ -204,6 +218,18 @@ void MenusEstacion::conectarMapa()
         aDistancia->setChecked (false);
         aLupa->setChecked (false);
     });
+    connect (aEditarDibujos, &QAction::triggered, this, [this](bool checked) {
+        m_mapa->editarDibujos (checked);
+        aDistancia->setChecked (false);
+        aLupa->setChecked (false);
+    });
+    connect (m_mapa, &MapaMision::edicionDibujosTerminada, this, [this]() { aEditarDibujos->setChecked (false); });
+    connect (aBorrarDibujos, &QAction::triggered, this, &MenusEstacion::borrarDibujos);
+    // Lo que libmapa no deja hacer al editar ("se quedaria con menos vertices
+    // de los necesarios"...), en la barra de estado.
+    connect (m_mapa, &MapaMision::avisoEdicion, this, [this](const QString &motivo) {
+        m_ventana->statusBar ()->showMessage (motivo, 5000);
+    });
     connect (m_mapa, &MapaMision::medidaTerminada, this, [this](double rumbo, double distancia) {
         m_ventana->statusBar ()->showMessage (QString("Azimut: %1°  Distancia: %2 m")
                                               .arg (rumbo, 0, 'f', 1)
@@ -213,6 +239,27 @@ void MenusEstacion::conectarMapa()
     // actualizarMenuCapas borra al rehacerlo.
     connect (m_mapa, &MapaMision::capasCambiadas, this, &MenusEstacion::actualizarMenuCapas,
              Qt::QueuedConnection);
+}
+
+// Borra todos los dibujos del operador, preguntando antes: no se puede
+// deshacer desde la estacion y quita las zonas que evita «Proponer ruta».
+void MenusEstacion::borrarDibujos()
+{
+    const int n = m_mapa->numeroDibujos();
+    if (n == 0) {
+        QMessageBox::information (m_ventana, tr("Borrar dibujos"), tr("No hay nada dibujado en el mapa."));
+        return;
+    }
+    QString texto = n == 1 ? tr("¿Borrar el polígono dibujado?\n\nDejará de ser una zona a evitar para «Proponer ruta».")
+                           : tr("¿Borrar los %1 polígonos dibujados?\n\nDejarán de ser zonas a evitar para "
+                                "«Proponer ruta». Para quitar solo uno, usa «Editar dibujos» y Supr.").arg (n);
+    // Botones propios: los estandar salen en ingles si Qt no trae su traduccion.
+    QMessageBox pregunta (QMessageBox::Question, tr("Borrar dibujos"), texto, QMessageBox::NoButton, m_ventana);
+    QPushButton *borrar = pregunta.addButton (tr("Borrar"), QMessageBox::DestructiveRole);
+    pregunta.setDefaultButton (pregunta.addButton (tr("Cancelar"), QMessageBox::RejectRole));
+    pregunta.exec ();
+    if (pregunta.clickedButton () == borrar)
+        m_mapa->borrarDibujos ();
 }
 
 // Rutas → Mostrar ruta sigue al panel de rutas: que ruta se ve, si se oculta

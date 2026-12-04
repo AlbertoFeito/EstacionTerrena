@@ -57,6 +57,12 @@ Si el paquete no trae elevación, se usa la carpeta de `.hgt` de siempre
 Los polígonos que dibuja el operador (botón de polígono de la barra) se guardan
 solos en `Recursos/data/dibujos.sqlitedb` y vuelven al abrir la estación; la
 ruta y la casa no van ahí, y el paquete de mapas no se toca.
+Con **Editar dibujos** (el botón de al lado) se elige uno con un clic, se
+mueven sus vértices o el polígono entero y `Supr` borra el vértice bajo el
+ratón o el polígono; mientras tanto la ruta no se puede elegir, para que `Supr`
+no le quite puntos. La **papelera** los borra todos (pregunta antes). En el panel
+de capas, *Del operador → Zonas dibujadas (N)* los oculta sin borrarlos: ocultos
+tampoco cuentan para *Proponer ruta*.
 
 ## Dónde guarda sus datos
 
@@ -204,7 +210,10 @@ simulador en COM6 y la estación en COM5) o `socat` en Linux.
 
 ## Documentación
 
-- **`docs/MANUAL.html`** (y su PDF, `docs/EstacionTerrena_Manual.pdf`): manual de
-  usuario por módulos y acciones, con capturas de la estación (`docs/manual/`).
+- **`docs/Manual de usuario EstacionTerrena.docx`**: el manual de usuario en Word,
+  para editarlo. Sale de `docs/MANUAL.html` (también en PDF,
+  `docs/EstacionTerrena_Manual.pdf`) con `herramientas/manual_docx.py` y
+  `herramientas/manual_docx.js`; las capturas están en `docs/manual/`. El
+  `Manual de usuario EstacionTerrena.docx` de la raíz es el de 2024.
 - `docs/BITACORA.md`: qué se ha hecho y por qué.
 - `docs/PENDIENTES.md`: lo que queda (fase de mejora del código).

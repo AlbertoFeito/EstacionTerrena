@@ -166,6 +166,53 @@ QIcon poligono()
     });
 }
 
+// Pentagono sin relleno con dos tiradores y una flecha de seleccion encima:
+// editar lo dibujado.
+QIcon editarDibujos()
+{
+    return icono([](QPainter &p) {
+        const QPolygonF v({QPointF(9, 2.5), QPointF(16.5, 7.5), QPointF(14, 16),
+                           QPointF(4.5, 16), QPointF(2, 7.5)});
+        p.setPen(QPen(kTrazo, 1.5, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPolygon(v);
+        p.setPen(Qt::NoPen);
+        p.setBrush(kTrazo);
+        p.drawRect(QRectF(7.3, 0.8, 3.4, 3.4));
+        p.drawRect(QRectF(0.3, 5.8, 3.4, 3.4));
+        // Flecha del raton, con borde del color de fondo para que se separe.
+        const QPolygonF flecha({QPointF(12, 10), QPointF(12, 23), QPointF(15, 20), QPointF(17.5, 24.5),
+                                QPointF(19.5, 23.5), QPointF(17, 19), QPointF(21, 19)});
+        p.setPen(QPen(kTrazo, 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        QColor relleno = kTrazo;
+        relleno.setAlpha(120);
+        p.setBrush(relleno);
+        p.drawPolygon(flecha);
+    });
+}
+
+// Papelera: tapa con asa y cubo con tres listones.
+QIcon papelera()
+{
+    return icono([](QPainter &p) {
+        p.setPen(pluma());
+        p.setBrush(Qt::NoBrush);
+        p.drawLine(QPointF(4, 6), QPointF(20, 6));
+        p.drawLine(QPointF(9.5, 6), QPointF(10, 3));
+        p.drawLine(QPointF(10, 3), QPointF(14, 3));
+        p.drawLine(QPointF(14, 3), QPointF(14.5, 6));
+        QPainterPath cubo;
+        cubo.moveTo(6, 6);
+        cubo.lineTo(7.5, 21);
+        cubo.lineTo(16.5, 21);
+        cubo.lineTo(18, 6);
+        p.drawPath(cubo);
+        p.setPen(pluma(1.4));
+        for (double x : {9.8, 12.0, 14.2})
+            p.drawLine(QPointF(x, 9.5), QPointF(x, 18));
+    });
+}
+
 // Triangulo de "play" y, para el estado pulsado, las dos barras de "pausa".
 QIcon reproducir()
 {

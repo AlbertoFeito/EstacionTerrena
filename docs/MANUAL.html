@@ -108,12 +108,12 @@ dice qué carpetas usa («Configuración: …», «Datos: …»).</p>
 <table>
   <tr><th>#</th><th>Parte</th><th>Para qué sirve</th><th>Sección</th></tr>
   <tr><td><span class="num">1</span></td><td>Menús</td><td>Cerrar, capas, tema, ventanas del dron, rutas, logger.</td><td><a href="#atajos">13</a></td></tr>
-  <tr><td><span class="num">2</span></td><td>Barra de herramientas</td><td>Medir, ampliar por recuadro, acercar, alejar, dibujar polígono.</td><td><a href="#herramientas">4</a></td></tr>
+  <tr><td><span class="num">2</span></td><td>Barra de herramientas</td><td>Medir, ampliar por recuadro, acercar, alejar; dibujar, editar y borrar polígonos.</td><td><a href="#herramientas">4</a></td></tr>
   <tr><td><span class="num">3</span></td><td>Instrumentos</td><td>Horizonte artificial, velocidad, altura, rumbo.</td><td><a href="#vuelo">3</a></td></tr>
   <tr><td><span class="num">4</span></td><td>Pestañas</td><td>Enlace, Drones, Mandos, Ganancias, Objetivo.</td><td>2, 7–10</td></tr>
   <tr><td><span class="num">5</span></td><td>Panel de vuelo</td><td>Régimen, misión, punto, distancia, rumbo y satélites en grande.</td><td><a href="#vuelo">3</a></td></tr>
   <tr><td><span class="num">6</span></td><td>Mapa</td><td>Dron, casa («H»), ruta, zonas dibujadas, líneas de rumbo.</td><td><a href="#mapa">4</a></td></tr>
-  <tr><td><span class="num">7</span></td><td>Panel de capas</td><td>Elegir la capa base y mostrar u ocultar capas del paquete.</td><td><a href="#capas">4</a></td></tr>
+  <tr><td><span class="num">7</span></td><td>Panel de capas</td><td>Elegir la capa base y mostrar u ocultar capas del paquete y las zonas dibujadas.</td><td><a href="#capas">4</a></td></tr>
   <tr><td><span class="num">8</span></td><td>Panel de rutas</td><td>Crear, revisar, proponer y enviar la ruta de 10 puntos.</td><td><a href="#rutas">5</a></td></tr>
   <tr><td><span class="num">9</span></td><td>Barra de estado</td><td>Estado del enlace, tiempo conectado, posición y cota bajo el ratón.</td><td><a href="#estado-enlace">2</a></td></tr>
 </table>
@@ -237,6 +237,7 @@ motor, velocidad y altura. La leyenda dice el rango real de cada una en la venta
     <ul>
       <li><b>Menú Capas</b>: la capa base (Satelital <kbd>Ctrl</kbd>+<kbd>S</kbd>, Open Street Map <kbd>Ctrl</kbd>+<kbd>O</kbd>…). Las capas son las que trae el <code>mapa.json</code> del paquete.</li>
       <li><b>Panel de capas</b> (<i>Capas → Panel de capas</i>): flota a la derecha. Marca o desmarca para mostrar u ocultar la capa base, el mapa híbrido (calles y nombres encima, con sus grupos) y las capas fijas del paquete.</li>
+      <li>En <b>Del operador</b>, <b>Zonas dibujadas (N)</b> dice cuántos polígonos hay dibujados. Desmarcada, las zonas no se ven <b>ni cuentan</b> para <i>Proponer ruta</i>; no se borran.</li>
       <li>El híbrido y las capas fijas arrancan ocultos; lo que dejes puesto se recuerda en <code>conf.ini</code>.</li>
       <li>Si el paquete no trae elevación, se usa la carpeta de <code>.hgt</code> (<code>C:/CubaAlt</code>).</li>
     </ul>
@@ -244,7 +245,7 @@ motor, velocidad y altura. La leyenda dice el rango real de cada una en la venta
 </div>
 
 <h3 id="herramientas">La barra de herramientas</h3>
-<figure><img src="manual/02_barra_herramientas.png" alt="Barra de herramientas"><figcaption>De izquierda a derecha: medir, ampliar por recuadro, acercar, alejar y dibujar polígono.</figcaption></figure>
+<figure><img src="manual/02_barra_herramientas.png" alt="Barra de herramientas"><figcaption>De izquierda a derecha: medir, ampliar por recuadro, acercar, alejar, dibujar polígono, editar dibujos y borrar todos los dibujos. Con el ratón encima, cada botón dice qué hace.</figcaption></figure>
 
 <h4>Medir una distancia</h4>
 <ol class="pasos">
@@ -271,9 +272,30 @@ motor, velocidad y altura. La leyenda dice el rango real de cada una en la venta
 <figure><img src="manual/21_poligono.png" alt="Dibujar polígono"><figcaption>Izquierda: trazando (línea discontinua y vértices). Derecha: cerrado.</figcaption></figure>
 <p>Los polígonos se guardan solos en <code>Recursos/data/dibujos.sqlitedb</code> y vuelven al abrir la
 estación. <b>Proponer ruta</b> los toma como <b>zonas a evitar</b> (ver <a href="#proponer">sección 6</a>).</p>
-<div class="aviso"><b>Ojo:</b> de momento la estación no tiene forma de borrar ni de ocultar un polígono
-ya dibujado (no hay herramienta de edición y la capa «Dibujos» no sale en el panel de capas). Dibuja
-solo las zonas que de verdad quieras evitar. Está apuntado en las tareas pendientes.</div>
+<h4 id="editar">Editar o borrar un polígono</h4>
+<ol class="pasos">
+  <li>Pulsa <b>Editar dibujos</b> (el polígono con la flecha; queda marcado).</li>
+  <li>Haz clic en un polígono: se elige y muestra un tirador en cada vértice.</li>
+  <li>Ahora puedes:
+    <ul>
+      <li><b>arrastrar un tirador</b> para mover ese vértice;</li>
+      <li><b>arrastrar el interior</b> para mover el polígono entero;</li>
+      <li>hacer <b>doble clic en un lado</b> para añadir un vértice;</li>
+      <li>pulsar <kbd>Supr</kbd> con el ratón sobre un vértice para quitarlo, o fuera de los vértices para <b>borrar el polígono</b>.</li>
+    </ul></li>
+  <li>Vuelve a pulsar <b>Editar dibujos</b> (o elige otra herramienta) para terminar.</li>
+</ol>
+<figure class="med"><img src="manual/23_editar.png" alt="Editar un polígono"><figcaption>Polígono elegido con «Editar dibujos»: un tirador en cada vértice.</figcaption></figure>
+<div class="nota">Mientras editas, <b>la ruta no se puede elegir</b>: un clic sobre sus puntos no hace
+nada y <kbd>Supr</kbd> no le quita puntos (la ruta siempre tiene 10). Al terminar, los puntos de la
+ruta vuelven a arrastrarse como siempre. Si algo no se puede hacer (un triángulo no puede perder un
+vértice), la barra de estado dice por qué.</div>
+
+<h4>Borrar todos los polígonos</h4>
+<p>Pulsa la <b>papelera</b>. La estación pregunta antes de borrar; <b>Borrar</b> los quita todos y
+<b>Cancelar</b> los deja. Para quitar solo uno, usa <b>Editar dibujos</b> y <kbd>Supr</kbd>.</p>
+<figure class="med"><img src="manual/24_borrar_confirmar.png" alt="Confirmar borrado"><figcaption>Confirmación antes de borrar todos los dibujos.</figcaption></figure>
+<p>Los cambios (mover, borrar) se guardan solos, igual que al dibujar.</p>
 
 <!-- ===================================================================== -->
 <h2 id="rutas">5. Rutas: crear, revisar y enviar</h2>
@@ -372,7 +394,7 @@ busca rutas alternativas por el terreno. P1 y P10 no se mueven: coloca antes don
 <figure><img src="manual/17_propuestas.png" alt="Ventana de propuestas"><figcaption>Propuestas para la ruta «prueba»: las tres rodean la loma y los 2 polígonos dibujados; la recta sube hasta 738 m.</figcaption></figure>
 <figure><img src="manual/18_ruta_propuesta.jpg" alt="Ruta propuesta en el mapa"><figcaption>La ruta equilibrada ya en el panel: rodea la zona dibujada y la revisión la da por <span class="verde">Válida</span>.</figcaption></figure>
 <ul>
-  <li>Los <b>polígonos dibujados</b> son zonas a evitar: las propuestas los rodean si caben en el pasillo; si no, la ventana lo avisa.</li>
+  <li>Los <b>polígonos dibujados</b> son zonas a evitar: las propuestas los rodean si caben en el pasillo; si no, la ventana lo avisa. Solo cuentan los que se ven: con <i>Zonas dibujadas</i> desmarcada en el panel de capas, no cuentan.</li>
   <li>Cada propuesta se comprueba <b>tal como la recibe el dron</b>: las posiciones van truncadas a metros enteros en la trama, así que se revisa esa ruta y no la dibujada.</li>
   <li>Si P10 está cerca del máximo que puede medir la ruta, queda poco sitio a los lados y las propuestas se parecen a la recta.</li>
 </ul>
@@ -531,7 +553,7 @@ el simulador en COM6 y la estación en COM5) o <code>socat</code> en Linux.</p>
   <tr><td>Flechas (<kbd>Mayús</kbd>: más)</td><td>Mover el mapa</td></tr>
   <tr><td><kbd>+</kbd> / <kbd>-</kbd>, <kbd>RePág</kbd> / <kbd>AvPág</kbd></td><td>Acercar / alejar</td></tr>
   <tr><td><kbd>Intro</kbd> o doble clic</td><td>Cerrar el polígono que se está dibujando</td></tr>
-  <tr><td><kbd>Supr</kbd> / <kbd>Retroceso</kbd></td><td>Quitar el último vértice del trazado</td></tr>
+  <tr><td><kbd>Supr</kbd> / <kbd>Retroceso</kbd></td><td>Dibujando: quitar el último vértice. Con <i>Editar dibujos</i>: quitar el vértice bajo el ratón o el polígono elegido</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Cancelar el trazado o la medida, o quitar la selección</td></tr>
 </table>
 
@@ -548,6 +570,7 @@ el simulador en COM6 y la estación en COM5) o <code>socat</code> en Linux.</p>
   <tr><td>«No válida: N errores».</td><td>Pasa el ratón por las filas rojas o abre <b>Análisis</b>: cada error dice cómo arreglarlo. <b>Proponer ruta…</b> busca una alternativa.</td></tr>
   <tr><td>«Sin datos de elevación».</td><td>El paquete no cubre la zona con elevación: revisa las alturas a mano o añade los <code>.hgt</code>.</td></tr>
   <tr><td>Las propuestas pasan igual por una zona.</td><td>El polígono no cabe en el pasillo: sube cuánto puede apartarse de la recta, o mueve P1 o P10. La ventana lo avisa.</td></tr>
+  <tr><td>Un polígono dibujado por error.</td><td><b>Editar dibujos</b> → clic en él → <kbd>Supr</kbd>. O la papelera para quitarlos todos. Para que no cuente sin borrarlo, desmarca <i>Zonas dibujadas</i> en el panel de capas.</td></tr>
   <tr><td>Los controles de Objetivo están apagados.</td><td>Se reproduce sin enlace: desconecta primero.</td></tr>
 </table>
 

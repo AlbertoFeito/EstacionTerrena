@@ -1865,3 +1865,92 @@ desde la estación. El manual lo avisa y queda en PENDIENTES.
 `chrome --headless --no-sandbox --disable-gpu --no-pdf-header-footer
 --print-to-pdf=docs/EstacionTerrena_Manual.pdf docs/MANUAL.html`.
 Cada módulo empieza página.
+
+## 41. Borrar y ocultar los polígonos dibujados, y el manual en Word
+
+**Qué faltaba.** Desde §37 los polígonos del operador se guardan solos y desde
+§39 «Proponer ruta» los evita. Pero no había forma de quitarlos: un polígono
+puesto por error seguía desviando las propuestas para siempre. Se vio al hacer
+el manual (§40).
+
+**Lo nuevo en la barra:**
+
+- **Editar dibujos** (polígono con flecha) pone la herramienta de editar de
+  libmapa (`MapTool::EditFeature`) sobre la capa «dibujos»:
+  - clic para elegir un polígono;
+  - arrastrar los tiradores o el interior;
+  - doble clic en un lado para añadir un vértice;
+  - `Supr` para quitar el vértice bajo el ratón o el polígono entero.
+- **Papelera**: borra todos los dibujos, preguntando antes. Los botones del
+  diálogo son propios («Borrar» y «Cancelar») porque los estándar salían en
+  inglés sin la traducción de Qt.
+- Los botones de la barra tienen ya su ayuda en español; antes decían
+  «ZoomArea».
+
+**La ruta, protegida.** La herramienta de libmapa edita cualquier capa que se
+pueda elegir, y los puntos de la ruta se pueden elegir porque se arrastran. Con
+`Supr` se le habría podido quitar un punto, y la ruta tiene que tener 10.
+Mientras se edita, `MapaMision` pone la capa «ruta» como no seleccionable y la
+devuelve al salir (otra herramienta o volver a pulsar el botón).
+`salirDeEdicion()` lo hace en un solo sitio: la llaman medir, ampliar y
+dibujar antes de ponerse. Lo que libmapa no deja hacer (dejar un triángulo con
+dos vértices) sale en la barra de estado. Llega por la señal
+`MapaMision::avisoEdicion`, para que el resto de la estación siga sin tocar
+libmapa.
+
+**Ocultar sin borrar.** El panel de capas tiene un grupo nuevo, *Del operador*,
+con «Zonas dibujadas (N)». Desmarcado, las zonas no se ven ni cuentan para
+«Proponer ruta» (`zonasDibujadas()` ya devolvía vacío con la capa apagada). El
+número se actualiza con `dibujosCambiados`, que solo se emite si cambia la
+cuenta: repintar la ruta quita y pone entidades a cada rato y no hace falta
+rehacer el panel por eso.
+
+**Manual en Word.** `docs/Manual de usuario EstacionTerrena.docx`, para
+editarlo en Office. Se genera desde `docs/MANUAL.html`:
+
+- `herramientas/manual_docx.py` lo pasa a bloques;
+- `herramientas/manual_docx.js` arma el `.docx` con docx-js.
+
+Así no se escribe dos veces. Lleva:
+
+- portada al estilo del manual de 2024 (CID MECATRONICS);
+- índice como campo de Word (se rellena al abrir);
+- títulos con los estilos de Word (Título 1, 2 y 3);
+- 41 figuras numeradas;
+- tablas, recuadros de nota como párrafos sombreados y número de página.
+
+Un detalle de docx-js: el interlineado puesto en los valores por defecto del
+documento pierde el `lineRule`, y LibreOffice lo toma como «exacto»: las
+imágenes salían recortadas a una línea de alto. Va en el estilo Normal.
+
+El `.docx` de la raíz (2024) no se ha tocado.
+
+El manual HTML/PDF se corrigió:
+
+- barra con siete botones;
+- «Editar o borrar un polígono» y «Borrar todos»;
+- panel de capas con *Del operador*;
+- atajos (`Supr`) y problemas frecuentes.
+
+Las capturas de pantalla completa llevan pegadas la barra y el panel de capas
+nuevos (lo único que cambia en ellas), con el número de zonas que había en cada
+momento.
+
+**Comprobado.**
+
+- Test nuevo `editarYBorrarDibujos`:
+  - editando, la ruta no se puede elegir;
+  - `Supr` borra el polígono elegido;
+  - otra herramienta cierra la edición, una sola vez, y devuelve la ruta;
+  - la papelera vacía la capa y deja la ruta;
+  - repintar la ruta no avisa de cambios en los dibujos.
+- `panelDeCapas` comprueba el grupo nuevo, su número y que desmarcarlo apaga
+  las zonas.
+- Pasan las 134 pruebas.
+- En la estación:
+  - elegir, mover y borrar con `Supr` funciona;
+  - un clic en P3 con la edición puesta no lo elige y `Supr` no hace nada;
+  - la papelera pregunta;
+  - al reabrir, el polígono borrado sigue borrado.
+- El `.docx` pasa el validador de OOXML y se ve bien convertido a PDF con
+  LibreOffice (31 páginas).

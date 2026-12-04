@@ -26,6 +26,8 @@ QIcon lupaArea();     //!< ampliar un recuadro
 QIcon lupaMas();      //!< acercar
 QIcon lupaMenos();    //!< alejar
 QIcon poligono();     //!< dibujar un poligono
+QIcon editarDibujos(); //!< editar o borrar lo dibujado (poligono con flecha)
+QIcon papelera();     //!< borrar todos los dibujos
 
 // Reproduccion (control de objetivo).
 QIcon reproducir();   //!< "play"; con el boton pulsado, "pausa"
