@@ -780,6 +780,26 @@ void MapaMision::ponerPropuesta(const QVector<QGeoCoordinate> &camino)
     m_propuesta = m_mapa->addFeature(linea);
 }
 
+// Poligonos visibles de la capa de dibujos (si la capa esta encendida), con
+// todas sus partes: son las zonas que el operador marca para que «Proponer
+// ruta» las evite.
+QVector<QVector<QGeoCoordinate>> MapaMision::zonasDibujadas() const
+{
+    QVector<QVector<QGeoCoordinate>> zonas;
+    for (const LayerInfo &capa : m_mapa->featureLayers())
+        if (capa.id == kCapaDibujos && !capa.visible)
+            return zonas;
+    for (const MapFeature &f : m_mapa->featuresInLayer(kCapaDibujos)) {
+        if (!f.visible || f.kind != GeometryKind::Polygon)
+            continue;
+        if (f.parts.isEmpty())
+            zonas.append(f.geometry);
+        else
+            zonas += f.parts;
+    }
+    return zonas;
+}
+
 // El pasillo del optimizador: un poligono cian translucido con el borde
 // suave, en la capa de la mision, no seleccionable. Se pone debajo de la
 // propuesta (si ya habia una, se vuelve a poner encima).

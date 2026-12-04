@@ -1733,3 +1733,83 @@ toma el cerrojo, porque cualquier hilo escribe `logtext`.
 - Pasan las 127 pruebas.
 - La prueba que antes daba 6 caídas en 50 (cuatro CPU, memoria rellenada):
   **0 en 60 arranques**.
+
+## 39. «Proponer ruta»: afinado, zonas a evitar y ruta comprobada como la recibe el dron
+
+Tres de las mejoras aparcadas en §33, más una condición que pidió el usuario:
+que todo lo que se toque cumpla el protocolo de comunicación con el dron.
+
+**La conversión al protocolo, en un solo sitio (`Protocolo/PlanDron`).**
+Pasar cada punto de la ruta a la trama del plan (`sPUNTOXYZ`) vivía dentro de
+`CControladora` (`sL_cambiaProyeccion` y `onEnviaPlan`), y nadie más podía
+usarlo. Ahora está en `PlanDron`, y lo usan la estación al enviar y el
+planificador para comprobar sus propuestas. El protocolo no cambia: Mercator
+de `ProyeccionMercator`, norte primero, **truncado a metros enteros**, modo,
+altura, velocidad en m/s y los parámetros a 0. Los bytes los sigue armando
+`Tramas`. `test_tramas` compara byte a byte la trama armada con el código
+antiguo (copiado tal cual en el test) y con `PlanDron`, en Cuba, en el
+hemisferio sur y en España: son idénticas.
+
+Al enviar, una ruta que la trama no puede llevar ya no se manda: que no sean
+10 puntos (antes se ignoraba en silencio), un modo fuera de 0..4 (cabe en su
+byte, pero el protocolo dice 0..4; antes se mandaba cualquier número de la
+tabla) o un número sin dato. Se avisa y queda en el log.
+
+**Lo que el truncado supone para las propuestas.** El dron recibe cada
+posición truncada a metros enteros, hasta ~1,4 m de la planificada, así que
+un tramo puede cambiar hasta ~2,8 m. Una propuesta pegada a la distancia
+máxima entre puntos podía quedar fuera para el dron. Ahora:
+- el optimizador usa 3 m de holgura (`kMargenProtocolo`) sobre la distancia
+  mínima y la máxima;
+- cada propuesta se comprueba con las posiciones como llegan al dron
+  (`cumpleConElDron`), y lo que no cumpla sale en su motivo.
+
+**Afinado: los puntos también se mueven a lo largo de la recta.** La rejilla
+de §33 solo movía cada punto a los lados de su estación, fija cada largo/9.
+Después de la rejilla, cada ruta se afina con el mismo coste que la rejilla,
+en posiciones continuas:
+- cada punto intermedio se prueba en 8 direcciones (a lo largo, a los lados y
+  en diagonal), con pasos de ~50 m que bajan hasta 5 m;
+- un punto se queda donde baja el coste, sin salir del pasillo pedido ni de
+  entre P1 y P10;
+- al mover un punto solo se miden otra vez sus dos tramos.
+
+Con el terreno de libmapa, el cálculo entero tarda unos 0,2–0,35 s.
+
+**Zonas a evitar: los polígonos que dibuja el operador.** `proponerRutas`
+recibe polígonos. Cada metro de tramo dentro de uno cuesta como 200 m de
+recorrido, y cada punto dentro, más. No está prohibido: si no hay forma de
+rodearlo en el pasillo, la ruta pasa y su motivo dice cuántos metros.
+
+La estación le pasa los polígonos visibles de la capa Dibujos
+(`MapaMision::zonasDibujadas`, a través de `CControladora`, que es quien
+tiene el mapa). Así la herramienta de polígono y su guardado (§37) sirven
+para marcar zonas prohibidas. Las capas fijas del paquete no se usan todavía:
+no todas son zonas a evitar (`PENDIENTES.md`). La ventana dice cuántos
+polígonos ha tenido en cuenta, o cómo dibujar uno.
+
+**Comprobado.**
+- Tests nuevos:
+  - `afinarMueveALoLargoDeLaRecta`: con pasillo 0, P6 sale de una zona
+    corriéndose por la recta;
+  - `zonasAEvitar`: las tres propuestas rodean un rectángulo que cruza la
+    recta, y la Recta avisa;
+  - `propuestasQueCumplenElProtocolo`: tramos de 462 m con 500 de máximo y
+    terreno ondulado;
+  - `planDronComoLaEstacionDeAntes` y `planDronNoArmaLoQueNoCabe`;
+  - `zonasDibujadasParaProponer`.
+- `pasilloQueCabe` cambia su número por la holgura: 733 m en el centro en vez
+  de 764.
+- Pasan las 133 pruebas.
+- En la estación con el simulador por TCP:
+  - con un polígono dibujado sobre P5–P6, las propuestas lo rodean por el
+    norte (vista previa en el mapa) y la Recta avisa de 539 m dentro;
+  - se usó la Equilibrada y se envió. El simulador dijo «Plan recibido: 10
+    puntos» y voló cumpliendo P1, P2 y P3, y la estación los reconoció
+    («P4 / 10»). Para eso, los metros que devuelve el dron tienen que coincidir
+    con los de `PlanDron`.
+
+**Visto de paso** (anotado para quien programa el autopiloto): la distancia
+mínima y máxima del dron se mide aquí sobre el terreno, y el plan va en metros
+Mercator, un ~9 % más largos en Cuba. Si el autopiloto mide en Mercator, ve
+los tramos más largos de lo que la estación calcula.

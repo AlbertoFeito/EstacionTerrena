@@ -194,6 +194,7 @@ private slots:
     void cumplidosSeOlvidan();
     void puntoConCentroYCircunferencia();
     void dibujosSeGuardanYVuelven();
+    void zonasDibujadasParaProponer();
 
 private:
     QTemporaryDir m_dir;
@@ -739,6 +740,27 @@ void TestMapaMision::dibujosSeGuardanYVuelven()
     for (int i = 0; i < 10 && mision->mapa()->canUndo(); ++i)
         mision->mapa()->undo();
     QCOMPARE(mision->mapa()->featuresInLayer(QStringLiteral("dibujos")).size(), 1);
+}
+
+// Las zonas a evitar al proponer rutas: los poligonos de la capa de dibujos
+// (cada parte, uno), no las lineas ni la ruta; con la capa apagada, ninguna.
+void TestMapaMision::zonasDibujadasParaProponer()
+{
+    QVERIFY(m_mision->zonasDibujadas().isEmpty());
+    libmapa::MapFeature f;
+    f.layerId = QStringLiteral("dibujos");
+    f.kind = libmapa::GeometryKind::Polygon;
+    f.geometry = {QGeoCoordinate(23.10, -82.40), QGeoCoordinate(23.12, -82.40), QGeoCoordinate(23.12, -82.37)};
+    QVERIFY(m_mision->mapa()->addFeature(f) >= 0);
+    libmapa::MapFeature linea = f;
+    linea.kind = libmapa::GeometryKind::Polyline;
+    QVERIFY(m_mision->mapa()->addFeature(linea) >= 0);
+    m_mision->pintarRuta(rutaDePrueba(), true);
+    const auto zonas = m_mision->zonasDibujadas();
+    QCOMPARE(zonas.size(), 1);
+    QCOMPARE(zonas.first().size(), 3);
+    QVERIFY(m_mision->mapa()->setFeatureLayerVisible(QStringLiteral("dibujos"), false));
+    QVERIFY(m_mision->zonasDibujadas().isEmpty());
 }
 
 QTEST_MAIN(TestMapaMision)

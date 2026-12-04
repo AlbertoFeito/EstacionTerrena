@@ -445,14 +445,17 @@ double MiModelo::cotaTerreno(const QGeoCoordinate &pos) const
     return m_alturaWorker ? m_alturaWorker->cota(pos) : std::numeric_limits<double>::quiet_NaN();
 }
 
-// Las rutas propuestas por el optimizador, con el terreno del mapa.
+// Las rutas propuestas por el optimizador, con el terreno del mapa y evitando
+// las zonas que se le den.
 QVector<PropuestaRuta> MiModelo::proponerRutas(const QGeoCoordinate &p1, const QGeoCoordinate &p10,
-                                               double sobreTerreno, double anchoPasillo, PasilloRuta *pasillo) const
+                                               double sobreTerreno, double anchoPasillo, PasilloRuta *pasillo,
+                                               const QVector<QVector<QGeoCoordinate>> &zonas) const
 {
     if (!isDroneConfigured())
         return {};
     return planner->proponerRutas(p1, p10, sobreTerreno,
-                                  [this](const QGeoCoordinate &c) { return cotaTerreno(c); }, anchoPasillo, pasillo);
+                                  [this](const QGeoCoordinate &c) { return cotaTerreno(c); }, anchoPasillo, pasillo,
+                                  zonas);
 }
 
 // La trayectoria probable de la ruta actual (vacia sin dron).

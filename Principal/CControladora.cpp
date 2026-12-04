@@ -20,6 +20,7 @@
 #include <QStatusBar>
 #include "MyQSettings/myqsetting.h"
 #include "Rutas.h"
+#include "Protocolo/PlanDron.h"
 
 
 CControladora::CControladora(QObject *parent) :
@@ -503,6 +504,8 @@ void CControladora::conecciones()
     connect(m_wPuntos, &Widget_Puntos::sI_pasilloPropuesto, this, [this](const QVector<QGeoCoordinate> &contorno) {
         m_mapa->ponerPasillo(contorno);
     });
+    // Las zonas que «Proponer ruta» intenta no cruzar: los poligonos dibujados.
+    m_wPuntos->setFuenteZonas([this]() { return m_mapa->zonasDibujadas(); });
     connect(m_wPuntos, &Widget_Puntos::sI_encuadrarRuta, this, [this]() {
         m_mapa->encuadrarRuta ();
     });
@@ -592,13 +595,10 @@ QVector<PuntoPlan> CControladora::planConfirmado() const
 QList<QPointF> CControladora::sL_cambiaProyeccion()
 {
     QList<QPointF> listPunto;
-    for (auto punto: m_wPuntos->getModelo ()->obtenerLista ())
-    {
-        // Norte primero y truncado a metros enteros (QPoint), como espera el
-        // autopiloto y como luego se compara con Cumplir_Punto.
-        QPointF pointf = ProyeccionMercator::aMetros(punto.pos);
-        listPunto.append(QPoint (pointf.y (),pointf.x ()));
-    }
+    // Norte primero y truncado a metros enteros, como espera el autopiloto y
+    // como luego se compara con Cumplir_Punto (ver PlanDron::metros).
+    for (const E_Punto &punto : m_wPuntos->getModelo ()->obtenerLista ())
+        listPunto.append(PlanDron::metros(punto.pos));
     return listPunto;
 }
 
@@ -660,24 +660,18 @@ void CControladora::onEnviaPlan()
         return;
 
     const QList<E_Punto> &puntos = m_wPuntos->getModelo()->obtenerLista();
-    if (puntos.size() != Tramas::kPuntosPlan) {
+    // Los puntos como van en la trama (PlanDron): norte y este en metros
+    // enteros, altura y velocidad en m/s (en km/h solo se muestra). Si la ruta
+    // no cabe en la trama (no son 10 puntos, un modo fuera de 0..4...), no se
+    // manda y se dice por que.
+    QString motivo;
+    if (!PlanDron::armar(puntos, puntosEnviar, &motivo)) {
+        LogHandler::getInstance().appendLogMessage("Plan no enviado: " + motivo);
+        if (puntos.size() == Tramas::kPuntosPlan)
+            QMessageBox::warning(mPrincipal, tr("Enviar ruta"), tr("La ruta no se puede mandar al dron:\n%1").arg(motivo));
         return;
     }
-
-    listPuntoF = sL_cambiaProyeccion();   // convierte usando el modelo actualizado
-
-    for (int i = 0; i < puntos.size(); ++i) {
-        sPUNTOXYZ punto;
-        punto.modo = puntos.at(i).modo;
-        punto.x = listPuntoF.at(i).x();
-        punto.y = listPuntoF.at(i).y();
-        punto.z = puntos.at(i).altura;          // antes era m_ListPuntos, ahora bien
-        // En m/s, como en el planificador: es lo que vuela el autopiloto (antes
-        // se dividia por 3,6 y con 16,5 m/s en la ruta el dron iba a 4,6 m/s).
-        // En km/h solo se muestra (la telemetria x 3,6).
-        punto.velocidad = puntos.at(i).velocidad;
-        puntosEnviar[i] = punto;
-    }
+    listPuntoF = sL_cambiaProyeccion();   // lo que se compara con los cumplidos
 
     m_wConexion->serialManager()->serieWrite(Tramas::plan(puntosEnviar));
     m_esperaAcusePlan->start();

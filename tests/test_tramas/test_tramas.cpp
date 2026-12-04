@@ -8,7 +8,11 @@
 // plan armados a mano) y la lectura a trozos, con basura, y de varias tramas
 // seguidas.
 
+#include "Protocolo/PlanDron.h"
+#include "Protocolo/ProyeccionMercator.h"
 #include "Protocolo/Tramas.h"
+
+#include <QPoint>
 
 #include <QDataStream>
 #include <QtTest>
@@ -104,6 +108,8 @@ private slots:
     void cuadroptero();
     void cuadropteroIgnoraAcuses();
     void estacionComprobandoLaSuma();
+    void planDronComoLaEstacionDeAntes();
+    void planDronNoArmaLoQueNoCabe();
 };
 
 // Suma de 16 bits sin signo, con desbordamiento.
@@ -351,6 +357,75 @@ void TestTramas::estacionComprobandoLaSuma()
     QVERIFY(ev.at(1).sumaCorrecta);
     QCOMPARE(ev.at(1).puntos[3].x, 2647700.0f);
     QVERIFY(!ev.at(2).sumaCorrecta);
+}
+
+// Una ruta de 10 puntos de prueba: en Cuba (longitud negativa: el truncado
+// hacia cero importa) y en el hemisferio sur, con alturas y velocidades con
+// decimales y modos distintos.
+static QList<E_Punto> rutaDePrueba(double lat0, double lon0)
+{
+    QList<E_Punto> ruta;
+    for (int i = 0; i < Tramas::kPuntosPlan; ++i) {
+        E_Punto p{};
+        p.id = i;
+        p.modo = i % (PlanDron::kModoMaximo + 1);
+        p.pos = QGeoCoordinate(lat0 + 0.00371 * i, lon0 + 0.00293 * i * (i % 2 ? 1 : -1));
+        p.altura = float(312.7 + 11.3 * i);
+        p.velocidad = float(16.25 + 0.1 * i);
+        ruta.append(p);
+    }
+    return ruta;
+}
+
+// PlanDron arma EXACTAMENTE los mismos bytes que armaba CControladora antes de
+// sacarlo de alli (§39): el codigo antiguo, copiado tal cual (QPoint con norte
+// y este truncados, campo a campo), contra PlanDron::armar.
+void TestTramas::planDronComoLaEstacionDeAntes()
+{
+    for (const QGeoCoordinate &origen : {QGeoCoordinate(23.1497, -82.3844), QGeoCoordinate(-34.6037, -58.3816),
+                                         QGeoCoordinate(40.4168, 3.7038)}) {
+        const QList<E_Punto> ruta = rutaDePrueba(origen.latitude(), origen.longitude());
+        sPUNTOXYZ antes[Tramas::kPuntosPlan];
+        for (int i = 0; i < ruta.size(); ++i) {
+            const QPointF pointf = ProyeccionMercator::aMetros(ruta[i].pos);
+            const QPointF lp = QPoint(pointf.y(), pointf.x());
+            sPUNTOXYZ punto;
+            punto.modo = ruta[i].modo;
+            punto.x = lp.x();
+            punto.y = lp.y();
+            punto.z = ruta[i].altura;
+            punto.velocidad = ruta[i].velocidad;
+            antes[i] = punto;
+        }
+        sPUNTOXYZ ahora[Tramas::kPuntosPlan];
+        QString motivo;
+        QVERIFY2(PlanDron::armar(ruta, ahora, &motivo), qPrintable(motivo));
+        QCOMPARE(Tramas::plan(ahora), Tramas::plan(antes));
+        // Y lo que se compara con los cumplidos, igual que antes.
+        for (int i = 0; i < ruta.size(); ++i) {
+            const QPointF pointf = ProyeccionMercator::aMetros(ruta[i].pos);
+            QCOMPARE(PlanDron::metros(ruta[i].pos), QPointF(QPoint(pointf.y(), pointf.x())));
+            // Lo que vuela el dron queda a menos de 1,5 m de lo planificado.
+            QVERIFY(PlanDron::comoLlega(ruta[i].pos).distanceTo(ruta[i].pos) < 1.5);
+        }
+    }
+}
+
+// Lo que la trama no puede llevar no se arma (y se dice por que).
+void TestTramas::planDronNoArmaLoQueNoCabe()
+{
+    sPUNTOXYZ salida[Tramas::kPuntosPlan];
+    QString motivo;
+    QList<E_Punto> ruta = rutaDePrueba(23.15, -82.38);
+    ruta.removeLast();
+    QVERIFY(!PlanDron::armar(ruta, salida, &motivo));
+    QVERIFY(motivo.contains(QStringLiteral("10 puntos")));
+
+    ruta = rutaDePrueba(23.15, -82.38);
+    ruta[3].modo = 7;
+    QVERIFY(!PlanDron::armar(ruta, salida, &motivo));
+    QVERIFY(motivo.contains(QStringLiteral("P4")));
+    QCOMPARE(PlanDron::incumplimientos(rutaDePrueba(23.15, -82.38)), QStringList());
 }
 
 QTEST_APPLESS_MAIN(TestTramas)

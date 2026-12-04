@@ -30,7 +30,7 @@ public:
 
     //! Pone las propuestas y elige la Equilibrada (o la primera que se pudo);
     //! \a pasillo dice cuanto podia apartarse y se dibuja en el mapa.
-    void mostrar(const QVector<PropuestaRuta> &propuestas, const PasilloRuta &pasillo);
+    void mostrar(const QVector<PropuestaRuta> &propuestas, const PasilloRuta &pasillo, int zonas = 0);
     //! Ancho del pasillo a cada lado de la recta, en metros.
     double anchoPasillo() const;
 

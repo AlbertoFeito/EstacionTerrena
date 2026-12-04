@@ -51,6 +51,7 @@ SOURCES += \
     MyQSettings/myqsetting.cpp \
     Reporte/layoutcol.cpp \
     Reporte/qecsreport.cpp \
+    Protocolo/PlanDron.cpp \
     Protocolo/ProyeccionMercator.cpp \
     Protocolo/Telemetria.cpp \
     Protocolo/Tramas.cpp \
@@ -107,6 +108,7 @@ HEADERS += \
     MyQSettings/myqsetting.h \
     Reporte/layoutcol.h \
     Reporte/qecsreport.h \
+    Protocolo/PlanDron.h \
     Protocolo/ProyeccionMercator.h \
     Protocolo/SeguimientoCumplidos.h \
     Rutas.h \

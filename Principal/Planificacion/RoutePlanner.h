@@ -12,6 +12,7 @@
 #include <QList>
 #include <QPointF>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <functional>
@@ -166,10 +167,27 @@ public:
      * alturas y velocidades salen de puntosPorPosiciones y cada propuesta va
      * revisada. Si es imposible (P10 demasiado lejos para 10 puntos), devuelve
      * una sola con el motivo.
+     *
+     * Tras la rejilla, cada ruta se afina moviendo sus puntos (tambien a lo
+     * largo de la recta). \a zonas son poligonos a evitar (los que dibuja el
+     * operador): cada metro dentro cuesta mucho; si aun asi pasa, se dice en
+     * el motivo. Cada propuesta se comprueba tal como la recibira el dron
+     * (cumpleConElDron).
      */
     QVector<PropuestaRuta> proponerRutas(const QGeoCoordinate &p1, const QGeoCoordinate &p10, double sobreTerreno,
                                          const FuncionTerreno &terreno, double anchoPasillo = 1000.0,
-                                         PasilloRuta *pasillo = nullptr) const;
+                                         PasilloRuta *pasillo = nullptr,
+                                         const QVector<QVector<QGeoCoordinate>> &zonas = {}) const;
+
+    //! Holgura en metros sobre la distancia minima y maxima entre puntos al
+    //! proponer: el dron recibe cada posicion truncada a metros enteros
+    //! (PlanDron) y un tramo puede cambiar hasta ~2,8 m.
+    static constexpr double kMargenProtocolo = 3.0;
+
+    //! Lo que impediria al dron seguir la ruta tal como la recibe: lo que la
+    //! trama no puede llevar y los tramos que, con las posiciones truncadas,
+    //! salen de la distancia minima o maxima. Una frase por problema.
+    QStringList cumpleConElDron(const QList<E_Punto> &puntos) const;
 
     //! Los puntos por esas posiciones con altura (\a sobreTerreno m sobre lo
     //! mas alto de sus tramos) y velocidad que el dron pueda seguir.
@@ -207,6 +225,7 @@ struct PropuestaRuta
     RevisionRuta revision;
     bool ok = false;
     QString motivo;            //!< por que no se pudo, o una advertencia
+    double metrosEnZonas = 0.0;   //!< metros que pasa por zonas a evitar
 };
 
 #endif // ROUTEPLANNER_H

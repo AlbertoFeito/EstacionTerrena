@@ -136,6 +136,9 @@ public:
     //! El pasillo en que busca el optimizador, sombreado translucido; vacio,
     //! se quita.
     void ponerPasillo(const QVector<QGeoCoordinate> &contorno);
+    //! Los poligonos que ha dibujado el operador (capa Dibujos) y se ven: las
+    //! zonas que «Proponer ruta» intenta no cruzar. Cada parte, un poligono.
+    QVector<QVector<QGeoCoordinate>> zonasDibujadas() const;
     //! true si la ruta esta dibujada.
     bool rutaVisible() const { return !m_puntos.isEmpty(); }
     //! Pinta de verde el punto \a indice, ya cumplido por el dron.

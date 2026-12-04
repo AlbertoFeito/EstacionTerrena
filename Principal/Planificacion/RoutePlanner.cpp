@@ -4,6 +4,8 @@
 
 #include "RoutePlanner.h"
 
+#include "Protocolo/PlanDron.h"
+
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
@@ -28,6 +30,21 @@ QString duracion(double segundos)
 {
     const int s = int(std::lround(segundos));
     return QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QChar('0'));
+}
+
+// Si \a p cae dentro del poligono \a pol (regla par-impar: cuantos lados
+// cruza un rayo hacia la derecha). En (longitud, latitud): para zonas de unos
+// km el plano basta. Hecho aqui para no depender de QtGui (QPolygonF).
+bool dentroDe(const QVector<QPointF> &pol, const QPointF &p)
+{
+    bool dentro = false;
+    for (int i = 0, j = pol.size() - 1; i < pol.size(); j = i++) {
+        const QPointF &a = pol[i], &b = pol[j];
+        if ((a.y() > p.y()) != (b.y() > p.y())
+            && p.x() < (b.x() - a.x()) * (p.y() - a.y()) / (b.y() - a.y()) + a.x())
+            dentro = !dentro;
+    }
+    return dentro;
 }
 
 // Orden de los hallazgos: errores, avisos y notas; dentro, por donde estan.
@@ -239,12 +256,12 @@ QString RoutePlanner::nombrePrioridad(Prioridad p)
 // Rutas de P1 a P10 por un pasillo de ±anchoPasillo m alrededor de la recta,
 // una por prioridad y la recta para comparar.
 //
-// La recta se parte en 9 tramos iguales y en cada una de las 8 estaciones
-// intermedias se prueban desplazamientos a un lado y a otro (21, cada
-// anchoPasillo/10 m). El coste de una ruta se reparte por tramos y por cada
-// giro (que depende de tres puntos seguidos), asi que la mejor combinacion se
-// encuentra con programacion dinamica (Viterbi) sobre parejas de
-// desplazamientos, sin probar los millones de combinaciones. Lo que cuenta:
+// Primero, una rejilla: la recta se parte en 9 tramos iguales y en cada una
+// de las 8 estaciones intermedias se prueban desplazamientos a un lado y a
+// otro. El coste de una ruta se reparte por tramos y por cada giro (que
+// depende de tres puntos seguidos), asi que la mejor combinacion se encuentra
+// con programacion dinamica (Viterbi) sobre parejas de desplazamientos, sin
+// probar los millones de combinaciones. Lo que cuenta:
 // - el largo (tiempo de vuelo);
 // - la subida: lo que sube lo mas alto del terreno de un tramo al siguiente
 //   (es lo que tendra que subir el dron) y, mucho mas caro, lo que pase de lo
@@ -253,13 +270,20 @@ QString RoutePlanner::nombrePrioridad(Prioridad p)
 //   de posicion o de la elevacion pesa mas);
 // - los giros, y mucho mas si el punto siguiente queda dentro del circulo de
 //   giro del ala fija;
-// - pasarse de la altura maxima del dron sobre el terreno en un punto.
-// Los tramos fuera de la distancia minima o maxima no se admiten. Despues, la
-// altura y la velocidad de cada punto salen de puntosPorPosiciones y cada
-// propuesta se revisa entera (revisar) para compararlas.
+// - pasarse de la altura maxima del dron sobre el terreno en un punto;
+// - cada metro dentro de una zona a evitar (\a zonas).
+// Despues se afina cada ruta (afinar): cada punto intermedio se prueba un poco
+// mas alla en 8 direcciones, tambien A LO LARGO de la recta, con pasos cada vez
+// mas cortos, mientras el coste baje. Los tramos tienen que caber entre la
+// distancia minima y la maxima del dron con kMargenProtocolo de holgura: el
+// dron recibe la posicion truncada a metros enteros (PlanDron) y un tramo
+// puede cambiar hasta ~2,8 m. La altura y la velocidad de cada punto salen de
+// puntosPorPosiciones, cada propuesta se revisa entera (revisar) y se
+// comprueba tal como la recibira el dron (cumpleConElDron).
 QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, const QGeoCoordinate &p10,
                                                    double sobreTerreno, const FuncionTerreno &terreno,
-                                                   double anchoPasillo, PasilloRuta *pasilloUsado) const
+                                                   double anchoPasillo, PasilloRuta *pasilloUsado,
+                                                   const QVector<QVector<QGeoCoordinate>> &zonas) const
 {
     QVector<PropuestaRuta> propuestas;
     const int n = 10, tramos = n - 1;
@@ -286,6 +310,10 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
     if (largoRecta < 1.0)
         return fallo(QStringLiteral("P1 y P10 están en el mismo sitio."));
 
+    // Distancias entre puntos que se admiten, con la holgura del truncado.
+    const double minimo = droneChars.minWaypointDistance + kMargenProtocolo;
+    const double maximo = std::max(minimo, droneChars.maxWaypointDistance - kMargenProtocolo);
+
     // Cuanto puede apartarse de verdad. Las estaciones van a lo largo de la
     // recta cada a = largo/9 m; un tramo entre dos estaciones con una
     // diferencia lateral D mide sqrt(a² + D²), que no puede pasar de la
@@ -293,7 +321,7 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
     // crece como mucho eso por tramo, asi que en la estacion k el limite es
     // min(pasillo, D·min(k, 9-k)), y en el centro, 4·D.
     const double a = largoRecta / tramos;
-    const double porTramo = std::sqrt(std::max(0.0, droneChars.maxWaypointDistance * droneChars.maxWaypointDistance - a * a));
+    const double porTramo = std::sqrt(std::max(0.0, maximo * maximo - a * a));
     auto limite = [&](int k) { return std::min(anchoPasillo, porTramo * std::min(k, tramos - k)); };
     const double alcance = std::min(anchoPasillo, porTramo * 4.0);
     // Saltos finos que no dependen del ancho pedido (antes eran pasillo/10: con
@@ -316,55 +344,57 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
             }
     }
 
-    // Posiciones candidatas: estacion k (0..9), desplazamiento m (0..2·porLado).
     auto cota = [&terreno](const QGeoCoordinate &c) {
-        return terreno ? terreno(c) : std::numeric_limits<double>::quiet_NaN();
+        const double h = terreno ? terreno(c) : std::numeric_limits<double>::quiet_NaN();
+        return std::isfinite(h) ? h : 0.0;
     };
-    QVector<QVector<QGeoCoordinate>> pos(n, QVector<QGeoCoordinate>(opciones));
-    QVector<QVector<double>> suelo(n, QVector<double>(opciones, 0.0));
     bool hayCota = false;
-    for (int k = 0; k < n; ++k) {
-        const QGeoCoordinate eje = k == 0 ? p1 : (k == n - 1 ? p10 : p1.atDistanceAndAzimuth(largoRecta * k / tramos, rumbo));
-        for (int m = 0; m < opciones; ++m) {
-            const double lado = (m - centro) * paso;
-            pos[k][m] = (k == 0 || k == n - 1 || m == centro)
-                    ? eje : eje.atDistanceAndAzimuth(std::fabs(lado), rumbo + (lado > 0 ? 90.0 : -90.0));
-            const double c = cota(pos[k][m]);
-            hayCota = hayCota || std::isfinite(c);
-            suelo[k][m] = std::isfinite(c) ? c : 0.0;
-        }
+    if (terreno)
+        for (int k = 0; k <= tramos && !hayCota; ++k)
+            hayCota = std::isfinite(terreno(p1.atDistanceAndAzimuth(largoRecta * k / tramos, rumbo)));
+
+    // Las zonas a evitar como poligonos en (longitud, latitud): para saber si
+    // un punto cae dentro basta, en zonas pequenas, con el plano.
+    QVector<QVector<QPointF>> poligonos;
+    for (const QVector<QGeoCoordinate> &z : zonas) {
+        if (z.size() < 3)
+            continue;
+        QVector<QPointF> pol;
+        for (const QGeoCoordinate &c : z)
+            pol << QPointF(c.longitude(), c.latitude());
+        poligonos.append(pol);
     }
-    auto libre = [&](int k, int m) {
-        return (k == 0 || k == n - 1) ? m == centro : std::fabs((m - centro) * paso) <= limite(k) + 0.5;
+    auto enZona = [&poligonos](const QGeoCoordinate &c) {
+        const QPointF xy(c.longitude(), c.latitude());
+        for (const QVector<QPointF> &pol : poligonos)
+            if (dentroDe(pol, xy))
+                return true;
+        return false;
     };
 
-    // Cada tramo posible: largo, lo mas alto y lo mas bajo del terreno debajo.
-    struct Tramo { double largo = 0, techo = 0, fondo = 0; bool vale = false; };
-    QVector<QVector<QVector<Tramo>>> tramo(tramos, QVector<QVector<Tramo>>(opciones, QVector<Tramo>(opciones)));
-    for (int k = 0; k < tramos; ++k)
-        for (int m = 0; m < opciones; ++m) {
-            if (!libre(k, m))
-                continue;
-            for (int q = 0; q < opciones; ++q) {
-                if (!libre(k + 1, q))
-                    continue;
-                Tramo &t = tramo[k][m][q];
-                t.largo = pos[k][m].distanceTo(pos[k + 1][q]);
-                t.vale = t.largo >= droneChars.minWaypointDistance && t.largo <= droneChars.maxWaypointDistance;
-                if (!t.vale)
-                    continue;
-                const double az = pos[k][m].azimuthTo(pos[k + 1][q]);
-                const int pasos = std::max(1, int(std::ceil(t.largo / kPasoTerreno)));
-                t.techo = -1e9;
-                t.fondo = 1e9;
-                for (int j = 0; j <= pasos; ++j) {
-                    const double c = cota(pos[k][m].atDistanceAndAzimuth(t.largo * j / pasos, az));
-                    const double h = std::isfinite(c) ? c : 0.0;
-                    t.techo = std::max(t.techo, h);
-                    t.fondo = std::min(t.fondo, h);
-                }
-            }
+    // Un tramo: largo, lo mas alto y lo mas bajo del terreno debajo y los
+    // metros que pasa por zonas a evitar. vale: cabe en las distancias del dron.
+    struct Tramo { double largo = 0, techo = 0, fondo = 0, enZonas = 0; bool vale = false; };
+    auto medir = [&](const QGeoCoordinate &de, const QGeoCoordinate &hasta) {
+        Tramo t;
+        t.largo = de.distanceTo(hasta);
+        t.vale = t.largo >= minimo && t.largo <= maximo;
+        if (!t.vale)
+            return t;
+        const double az = de.azimuthTo(hasta);
+        const int pasos = std::max(1, int(std::ceil(t.largo / kPasoTerreno)));
+        t.techo = -1e9;
+        t.fondo = 1e9;
+        for (int j = 0; j <= pasos; ++j) {
+            const QGeoCoordinate c = de.atDistanceAndAzimuth(t.largo * j / pasos, az);
+            const double h = cota(c);
+            t.techo = std::max(t.techo, h);
+            t.fondo = std::min(t.fondo, h);
+            if (!poligonos.isEmpty() && j < pasos && enZona(c))
+                t.enZonas += t.largo / pasos;
         }
+        return t;
+    };
 
     const bool alaFija = droneChars.type == DroneType::FIXED_WING;
     const double v = velocidadPorDefecto();
@@ -372,7 +402,8 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
     const double subeEnTramo = droneChars.maxClimbRate / std::max(v, 0.5);   // m de subida por m de tramo
     const double infinito = std::numeric_limits<double>::infinity();
 
-    // Pesos de cada prioridad (en "metros equivalentes").
+    // Pesos de cada prioridad (en "metros equivalentes"). Una zona a evitar
+    // cuesta lo mismo en todas: rodearla casi siempre compensa.
     struct Pesos { double largo, subida, exceso, accidentado, giroGrado; };
     auto pesos = [](Prioridad p) {
         switch (p) {
@@ -380,6 +411,119 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
         case Prioridad::Rapida: return Pesos{1.0, 2.0, 20.0, 0.0, 0.5};
         default: return Pesos{1.0, 5.0, 60.0, 0.3, 1.0};
         }
+    };
+    const double kPesoZona = 200.0;   // por metro dentro de una zona a evitar
+    // Lo que cuesta un tramo por si solo.
+    auto costeTramo = [&](const Pesos &w, const Tramo &t) {
+        return w.largo * t.largo + w.accidentado * (t.techo - t.fondo) + kPesoZona * t.enZonas;
+    };
+    // Lo que cuesta pasar por \a b viniendo de \a pa (tramo \a antes) y
+    // siguiendo hacia \a pc (tramo \a t): la subida, la altura sobre el
+    // terreno en b (\a sueloB) y el giro.
+    auto costeUnion = [&](const Pesos &w, const Tramo &antes, const Tramo &t, const QGeoCoordinate &pa,
+                          const QGeoCoordinate &pb, const QGeoCoordinate &pc, double sueloB) {
+        const double sube = std::max(0.0, t.techo - antes.techo);
+        double extra = w.subida * sube + w.exceso * std::max(0.0, sube - subeEnTramo * t.largo);
+        const double sobre = std::max(antes.techo, t.techo) + sobreTerreno - sueloB;
+        extra += 50.0 * std::max(0.0, sobre - droneChars.maxAltitude);
+        double giro = std::fabs(pb.azimuthTo(pc) - pa.azimuthTo(pb));
+        if (giro > 180.0)
+            giro = 360.0 - giro;
+        extra += w.giroGrado * giro;
+        if (alaFija) {
+            const double necesita = 2.0 * radio * std::sin(qDegreesToRadians(giro));
+            extra += 50.0 * std::max(0.0, necesita - t.largo);
+        }
+        if (!poligonos.isEmpty() && enZona(pb))
+            extra += kPesoZona * 25.0;   // un punto dentro, ademas de sus metros
+        return extra;
+    };
+
+    // Rejilla: estacion k (0..9), desplazamiento m (0..2·porLado).
+    QVector<QVector<QGeoCoordinate>> pos(n, QVector<QGeoCoordinate>(opciones));
+    QVector<QVector<double>> suelo(n, QVector<double>(opciones, 0.0));
+    for (int k = 0; k < n; ++k) {
+        const QGeoCoordinate eje = k == 0 ? p1 : (k == n - 1 ? p10 : p1.atDistanceAndAzimuth(largoRecta * k / tramos, rumbo));
+        for (int m = 0; m < opciones; ++m) {
+            const double lado = (m - centro) * paso;
+            pos[k][m] = (k == 0 || k == n - 1 || m == centro)
+                    ? eje : eje.atDistanceAndAzimuth(std::fabs(lado), rumbo + (lado > 0 ? 90.0 : -90.0));
+            suelo[k][m] = cota(pos[k][m]);
+        }
+    }
+    auto libre = [&](int k, int m) {
+        return (k == 0 || k == n - 1) ? m == centro : std::fabs((m - centro) * paso) <= limite(k) + 0.5;
+    };
+    QVector<QVector<QVector<Tramo>>> tramo(tramos, QVector<QVector<Tramo>>(opciones, QVector<Tramo>(opciones)));
+    for (int k = 0; k < tramos; ++k)
+        for (int m = 0; m < opciones; ++m)
+            for (int q = 0; q < opciones && libre(k, m); ++q)
+                if (libre(k + 1, q))
+                    tramo[k][m][q] = medir(pos[k][m], pos[k + 1][q]);
+
+    // Afinado de una ruta: cada punto intermedio se prueba a \a s m en 8
+    // direcciones (a lo largo de la recta, a los lados y en diagonal) y se
+    // queda donde baje el coste; luego, con pasos mas cortos. Al mover un punto
+    // solo cambian sus dos tramos: se miden esos y el resto se reutiliza.
+    // No se sale del pasillo pedido ni de entre P1 y P10.
+    auto afinar = [&](const Pesos &w, QVector<QGeoCoordinate> camino) {
+        QVector<Tramo> ts(tramos);
+        QVector<double> sueloP(n);
+        for (int k = 0; k < n; ++k)
+            sueloP[k] = cota(camino[k]);
+        for (int k = 0; k < tramos; ++k)
+            ts[k] = medir(camino[k], camino[k + 1]);
+        auto total = [&](const QVector<QGeoCoordinate> &c, const QVector<Tramo> &t, const QVector<double> &sp) {
+            double suma = 0.0;
+            for (int k = 0; k < tramos; ++k) {
+                if (!t[k].vale)
+                    return infinito;
+                suma += costeTramo(w, t[k]);
+            }
+            for (int k = 1; k < tramos; ++k)
+                suma += costeUnion(w, t[k - 1], t[k], c[k - 1], c[k], c[k + 1], sp[k]);
+            return suma;
+        };
+        double mejor = total(camino, ts, sueloP);
+        if (!std::isfinite(mejor))
+            return camino;
+        auto dentro = [&](const QGeoCoordinate &c) {
+            const double d = p1.distanceTo(c), ang = qDegreesToRadians(p1.azimuthTo(c) - rumbo);
+            const double lo = d * std::cos(ang), lateral = d * std::sin(ang);
+            return lo > 0.0 && lo < largoRecta && std::fabs(lateral) <= anchoPasillo + 0.5;
+        };
+        const double inicial = std::max(10.0, std::min(paso > 0.0 ? paso : 50.0, a / 4.0));
+        for (double s = inicial; s >= 4.9; s /= 2.0) {
+            bool mejora = true;
+            for (int vuelta = 0; mejora && vuelta < 4; ++vuelta) {
+                mejora = false;
+                for (int k = 1; k < n - 1; ++k)
+                    for (int d = 0; d < 8; ++d) {
+                        const QGeoCoordinate prueba = camino[k].atDistanceAndAzimuth(s, rumbo + 45.0 * d);
+                        if (!dentro(prueba))
+                            continue;
+                        const Tramo antes = medir(camino[k - 1], prueba), despues = medir(prueba, camino[k + 1]);
+                        if (!antes.vale || !despues.vale)
+                            continue;
+                        QVector<QGeoCoordinate> c2 = camino;
+                        QVector<Tramo> t2 = ts;
+                        QVector<double> s2 = sueloP;
+                        c2[k] = prueba;
+                        t2[k - 1] = antes;
+                        t2[k] = despues;
+                        s2[k] = cota(prueba);
+                        const double coste = total(c2, t2, s2);
+                        if (coste < mejor - 1e-6) {
+                            mejor = coste;
+                            camino = c2;
+                            ts = t2;
+                            sueloP = s2;
+                            mejora = true;
+                        }
+                    }
+            }
+        }
+        return camino;
     };
 
     auto conPosiciones = [&](Prioridad pr, const QVector<QGeoCoordinate> &camino) {
@@ -389,6 +533,21 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
         prop.puntos = puntosPorPosiciones(camino, sobreTerreno, terreno);
         prop.revision = revisar(prop.puntos, terreno);
         prop.ok = true;
+        for (int k = 0; k < tramos && !poligonos.isEmpty(); ++k) {
+            // Los metros por zonas, sin la holgura de distancias de medir.
+            const double largo = camino[k].distanceTo(camino[k + 1]);
+            const double az = camino[k].azimuthTo(camino[k + 1]);
+            const int pasos = std::max(1, int(std::ceil(largo / kPasoTerreno)));
+            for (int j = 0; j < pasos; ++j)
+                if (enZona(camino[k].atDistanceAndAzimuth(largo * j / pasos, az)))
+                    prop.metrosEnZonas += largo / pasos;
+        }
+        QStringList avisos;
+        if (prop.metrosEnZonas > 0.0)
+            avisos << QStringLiteral("Pasa unos %1 m por zonas a evitar (los polígonos dibujados).")
+                          .arg(prop.metrosEnZonas, 0, 'f', 0);
+        avisos << cumpleConElDron(prop.puntos);
+        prop.motivo = avisos.join(QLatin1Char(' '));
         return prop;
     };
 
@@ -400,7 +559,7 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
         for (int b = 0; b < opciones; ++b) {
             const Tramo &t = tramo[0][centro][b];
             if (t.vale)
-                coste[1][centro][b] = w.largo * t.largo + w.accidentado * (t.techo - t.fondo);
+                coste[1][centro][b] = costeTramo(w, t);
         }
         for (int k = 1; k < tramos; ++k)
             for (int a = 0; a < opciones; ++a)
@@ -413,21 +572,8 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
                         const Tramo &t = tramo[k][b][c];
                         if (!t.vale)
                             continue;
-                        double extra = w.largo * t.largo + w.accidentado * (t.techo - t.fondo);
-                        const double sube = std::max(0.0, t.techo - antes.techo);
-                        extra += w.subida * sube + w.exceso * std::max(0.0, sube - subeEnTramo * t.largo);
-                        // Altura del punto b sobre su terreno: por encima de la maxima del dron, muy caro.
-                        const double sobre = std::max(antes.techo, t.techo) + sobreTerreno - suelo[k][b];
-                        extra += 50.0 * std::max(0.0, sobre - droneChars.maxAltitude);
-                        // Giro en b.
-                        double giro = std::fabs(pos[k][b].azimuthTo(pos[k + 1][c]) - pos[k - 1][a].azimuthTo(pos[k][b]));
-                        if (giro > 180.0)
-                            giro = 360.0 - giro;
-                        extra += w.giroGrado * giro;
-                        if (alaFija) {
-                            const double necesita = 2.0 * radio * std::sin(qDegreesToRadians(giro));
-                            extra += 50.0 * std::max(0.0, necesita - t.largo);
-                        }
+                        const double extra = costeTramo(w, t)
+                                + costeUnion(w, antes, t, pos[k - 1][a], pos[k][b], pos[k + 1][c], suelo[k][b]);
                         if (base + extra < coste[k + 1][b][c]) {
                             coste[k + 1][b][c] = base + extra;
                             vieneDe[k + 1][b][c] = a;
@@ -464,10 +610,10 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
         QVector<QGeoCoordinate> camino;
         for (int k = 0; k < n; ++k)
             camino.append(pos[k][elegido[k]]);
-        propuestas.append(conPosiciones(pr, camino));
+        propuestas.append(conPosiciones(pr, afinar(w, camino)));
     }
 
-    // La recta, para comparar.
+    // La recta, para comparar (sin afinar: es la recta).
     QVector<QGeoCoordinate> recta;
     for (int k = 0; k < n; ++k)
         recta.append(pos[k][centro]);
@@ -481,6 +627,23 @@ QVector<PropuestaRuta> RoutePlanner::proponerRutas(const QGeoCoordinate &p1, con
             pr.motivo = pr.motivo.isEmpty() ? QStringLiteral("Sin datos de elevación: las rutas no han podido "
                                                              "tener en cuenta el terreno.") : pr.motivo;
     return propuestas;
+}
+
+// Comprueba la ruta tal como la recibira el dron: lo que la trama no puede
+// llevar (PlanDron) y, con las posiciones truncadas a metros enteros, que
+// cada tramo siga entre la distancia minima y la maxima del dron. Una frase
+// por problema; vacio si cumple.
+QStringList RoutePlanner::cumpleConElDron(const QList<E_Punto> &puntos) const
+{
+    QStringList fallos = PlanDron::incumplimientos(puntos);
+    for (int i = 0; i + 1 < puntos.size(); ++i) {
+        const double d = PlanDron::comoLlega(puntos[i].pos).distanceTo(PlanDron::comoLlega(puntos[i + 1].pos));
+        if (d < droneChars.minWaypointDistance - 0.01 || d > droneChars.maxWaypointDistance + 0.01)
+            fallos << QStringLiteral("Tal como la recibe el dron, P%1-P%2 mide %3 m, fuera de %4-%5 m.")
+                          .arg(i + 1).arg(i + 2).arg(d, 0, 'f', 1)
+                          .arg(droneChars.minWaypointDistance, 0, 'f', 0).arg(droneChars.maxWaypointDistance, 0, 'f', 0);
+    }
+    return fallos;
 }
 
 // Simula el vuelo en planta: velocidad del tramo, giro con su radio

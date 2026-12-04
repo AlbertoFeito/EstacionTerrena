@@ -544,18 +544,21 @@ void Widget_Puntos::proponerRutas()
     calcularPropuestas();
 }
 
-// Calcula las propuestas con el P1 y el P10 actuales y las pone en la ventana.
+// Calcula las propuestas con el P1 y el P10 actuales, evitando los poligonos
+// dibujados en el mapa, y las pone en la ventana.
 void Widget_Puntos::calcularPropuestas()
 {
     if (!m_propuestas || modelo->rowCount() != 10)
         return;
     const QList<E_Punto> &puntos = modelo->obtenerLista();
+    const QVector<QVector<QGeoCoordinate>> zonas = m_fuenteZonas ? m_fuenteZonas() : QVector<QVector<QGeoCoordinate>>();
     QApplication::setOverrideCursor(Qt::WaitCursor);
     PasilloRuta pasillo;
     const QVector<PropuestaRuta> propuestas = modelo->proponerRutas(
-        puntos.first().pos, puntos.last().pos, m_spinSobreTerreno->value(), m_propuestas->anchoPasillo(), &pasillo);
+        puntos.first().pos, puntos.last().pos, m_spinSobreTerreno->value(), m_propuestas->anchoPasillo(), &pasillo,
+        zonas);
     QApplication::restoreOverrideCursor();
-    m_propuestas->mostrar(propuestas, pasillo);
+    m_propuestas->mostrar(propuestas, pasillo, zonas.size());
 }
 
 // Sustituye los puntos de la ruta por estos (una propuesta elegida).

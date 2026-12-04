@@ -161,7 +161,10 @@ de 10 puntos en *Rutas*; para que la siga, *Mandos* en régimen automático.
    cada punto). Con P1 y P10 donde se quiere empezar y acabar, **Proponer ruta…**
    busca por el terreno tres rutas (segura, equilibrada y rápida), las compara con
    la recta y deja usar la que se elija (vista previa en el mapa y en el perfil; la
-   trayectoria probable del dron se ve discontinua en los dos). Cuando el dron
+   trayectoria probable del dron se ve discontinua en los dos). Los polígonos
+   dibujados en el mapa son zonas a evitar: las rutas los rodean si caben en el
+   pasillo y, si no, lo avisan. Cada propuesta se comprueba tal como la recibe el
+   dron (posiciones truncadas a metros enteros en la trama). Cuando el dron
    confirma la ruta enviada, el botón se pone verde y
    la barra de estado dice «✓ El dron ha confirmado el plan». Sin respuesta en
    3 s, aviso; si lo rechaza, se reenvía hasta 3 veces.
