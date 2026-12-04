@@ -51,6 +51,7 @@ SOURCES += \
     MyQSettings/myqsetting.cpp \
     Reporte/layoutcol.cpp \
     Reporte/qecsreport.cpp \
+    Protocolo/PlanDron.cpp \
     Protocolo/ProyeccionMercator.cpp \
     Protocolo/Telemetria.cpp \
     Protocolo/Tramas.cpp \
@@ -71,6 +72,9 @@ SOURCES += \
     Planificacion/InformeRuta.cpp \
     Planificacion/ModeloRuta.cpp \
     Planificacion/RoutePlanner.cpp \
+    Ventana/BarraEstado.cpp \
+    Ventana/MenusEstacion.cpp \
+    Ventana/PanelesMapa.cpp \
     Widgets/VentanaInforme.cpp \
     Widgets/VentanaPropuestas.cpp \
     Widgets/Widget_Puntos.cpp \
@@ -104,6 +108,7 @@ HEADERS += \
     MyQSettings/myqsetting.h \
     Reporte/layoutcol.h \
     Reporte/qecsreport.h \
+    Protocolo/PlanDron.h \
     Protocolo/ProyeccionMercator.h \
     Protocolo/SeguimientoCumplidos.h \
     Rutas.h \
@@ -128,6 +133,9 @@ HEADERS += \
     Planificacion/InformeRuta.h \
     Planificacion/ModeloRuta.h \
     Planificacion/RoutePlanner.h \
+    Ventana/BarraEstado.h \
+    Ventana/MenusEstacion.h \
+    Ventana/PanelesMapa.h \
     Widgets/VentanaInforme.h \
     Widgets/VentanaPropuestas.h \
     Widgets/Widget_Puntos.h \

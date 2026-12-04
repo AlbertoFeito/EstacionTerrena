@@ -188,9 +188,10 @@ public:
     QList<E_Punto> generarRuta(const QGeoCoordinate &p1, double sobreTerreno, bool *conTerreno = nullptr) const;
 
     //! Rutas propuestas de \a p1 a \a p10 con el terreno del mapa
-    //! (RoutePlanner::proponerRutas); vacio sin dron.
+    //! (RoutePlanner::proponerRutas), evitando \a zonas; vacio sin dron.
     QVector<PropuestaRuta> proponerRutas(const QGeoCoordinate &p1, const QGeoCoordinate &p10, double sobreTerreno,
-                                         double anchoPasillo, PasilloRuta *pasillo = nullptr) const;
+                                         double anchoPasillo, PasilloRuta *pasillo = nullptr,
+                                         const QVector<QVector<QGeoCoordinate>> &zonas = {}) const;
 
     //! Por donde iria el dron en planta (RoutePlanner::trayectoriaProbable),
     //! con \a radioAcercamiento en metros sobre el terreno.

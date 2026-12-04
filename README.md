@@ -54,6 +54,16 @@ arrancan ocultos; lo que se deja puesto se recuerda en `conf.ini` ([CAPAS]).
 Si el paquete no trae elevación, se usa la carpeta de `.hgt` de siempre
 (`C:/CubaAlt`).
 
+Los polígonos que dibuja el operador (botón de polígono de la barra) se guardan
+solos en `Recursos/data/dibujos.sqlitedb` y vuelven al abrir la estación; la
+ruta y la casa no van ahí, y el paquete de mapas no se toca.
+Con **Editar dibujos** (el botón de al lado) se elige uno con un clic, se
+mueven sus vértices o el polígono entero y `Supr` borra el vértice bajo el
+ratón o el polígono; mientras tanto la ruta no se puede elegir, para que `Supr`
+no le quite puntos. La **papelera** los borra todos (pregunta antes). En el panel
+de capas, *Del operador → Zonas dibujadas (N)* los oculta sin borrarlos: ocultos
+tampoco cuentan para *Proponer ruta*.
+
 ## Dónde guarda sus datos
 
 `conf.ini` y las bases de datos (`Recursos/data`: drones, vuelos, rutas y
@@ -157,7 +167,10 @@ de 10 puntos en *Rutas*; para que la siga, *Mandos* en régimen automático.
    cada punto). Con P1 y P10 donde se quiere empezar y acabar, **Proponer ruta…**
    busca por el terreno tres rutas (segura, equilibrada y rápida), las compara con
    la recta y deja usar la que se elija (vista previa en el mapa y en el perfil; la
-   trayectoria probable del dron se ve discontinua en los dos). Cuando el dron
+   trayectoria probable del dron se ve discontinua en los dos). Los polígonos
+   dibujados en el mapa son zonas a evitar: las rutas los rodean si caben en el
+   pasillo y, si no, lo avisan. Cada propuesta se comprueba tal como la recibe el
+   dron (posiciones truncadas a metros enteros en la trama). Cuando el dron
    confirma la ruta enviada, el botón se pone verde y
    la barra de estado dice «✓ El dron ha confirmado el plan». Sin respuesta en
    3 s, aviso; si lo rechaza, se reenvía hasta 3 veces.
@@ -197,5 +210,9 @@ simulador en COM6 y la estación en COM5) o `socat` en Linux.
 
 ## Documentación
 
+- **`docs/Manual de usuario EstacionTerrena.docx`**: el manual de usuario en Word,
+  para editarlo. Sale de `docs/MANUAL.html` (también en PDF,
+  `docs/EstacionTerrena_Manual.pdf`) con `herramientas/manual_docx.py` y
+  `herramientas/manual_docx.js`; las capturas están en `docs/manual/`.
 - `docs/BITACORA.md`: qué se ha hecho y por qué.
 - `docs/PENDIENTES.md`: lo que queda (fase de mejora del código).

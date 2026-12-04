@@ -80,6 +80,9 @@ private slots:
     void trayectoriaProbable();
     void proponerRutas();
     void pasilloQueCabe();
+    void afinarMueveALoLargoDeLaRecta();
+    void zonasAEvitar();
+    void propuestasQueCumplenElProtocolo();
     void loVeTodoNoSoloElPrimero();
     void separacionEntrePuntos();
     void aceleracionConSuDistancia();
@@ -356,7 +359,8 @@ void TestPlanificador::proponerRutas()
 
 // El caso del usuario: P10 a 4158 m y 500 m como mucho entre puntos. Cada
 // tramo en recta mide 462 m, asi que solo puede apartarse sqrt(500² - 462²) =
-// 191 m por tramo: 764 m en el centro, aunque se pidan 5 km de pasillo. Antes
+// 191 m por tramo (183 con la holgura del protocolo): 733 m en el centro,
+// aunque se pidan 5 km de pasillo. Antes
 // los saltos eran pasillo/10 (500 m) y no cabia ninguno: salia solo la recta.
 // Con una loma que cruza y un paso a 300-600 m al norte, la Segura lo usa.
 void TestPlanificador::pasilloQueCabe()
@@ -374,7 +378,10 @@ void TestPlanificador::pasilloQueCabe()
     };
     PasilloRuta pasillo;
     const auto rutas = rp.proponerRutas(p1, p10, 50, loma, 5000, &pasillo);
-    QVERIFY2(qAbs(pasillo.desvioPosible - 4.0 * std::sqrt(500.0 * 500.0 - 462.0 * 462.0)) < 5.0,
+    // Con la holgura del truncado del protocolo (kMargenProtocolo): el maximo
+    // que se usa es 497 m, asi que 4·sqrt(497² - 462²) = 733 m.
+    const double maximo = 500.0 - RoutePlanner::kMargenProtocolo;
+    QVERIFY2(qAbs(pasillo.desvioPosible - 4.0 * std::sqrt(maximo * maximo - 462.0 * 462.0)) < 5.0,
              qPrintable(QString::number(pasillo.desvioPosible)));
     QVERIFY(qAbs(pasillo.largoTramo - 462.0) < 0.5);
     QCOMPARE(pasillo.contorno.size(), 20);
@@ -384,6 +391,106 @@ void TestPlanificador::pasilloQueCabe()
     QVERIFY(recta.revision.alturaMax > 500.0);
     for (int i = 0; i + 1 < segura.puntos.size(); ++i)
         QVERIFY(segura.puntos[i].distanciaA(segura.puntos[i + 1]) <= 500.5);
+}
+
+// Un rectangulo de zona a evitar en metros locales desde \a origen (este,
+// norte), como lo dibujaria el operador.
+static QVector<QGeoCoordinate> rectangulo(const QGeoCoordinate &origen, double esteMin, double esteMax,
+                                          double norteMin, double norteMax)
+{
+    auto en = [&origen](double este, double norte) {
+        return origen.atDistanceAndAzimuth(std::hypot(este, norte), qRadiansToDegrees(std::atan2(este, norte)));
+    };
+    return {en(esteMin, norteMin), en(esteMax, norteMin), en(esteMax, norteMax), en(esteMin, norteMax)};
+}
+
+// Con pasillo 0 no puede apartarse de la recta, pero el afinado mueve los
+// puntos A LO LARGO de ella: una zona pequena justo donde caeria P6 (a 5/9 de
+// la recta) le hace correrse adelante o atras hasta salir, sin salirse de la
+// recta. Antes los puntos solo podian moverse a los lados.
+void TestPlanificador::afinarMueveALoLargoDeLaRecta()
+{
+    RoutePlanner rp(alaFija());
+    const QGeoCoordinate p1(23.1, -82.4);
+    const QGeoCoordinate p10 = p1.atDistanceAndAzimuth(2700, 90);
+    auto llano = [](const QGeoCoordinate &) { return 100.0; };
+    const QVector<QVector<QGeoCoordinate>> zonas{rectangulo(p1, 1500 - 40, 1500 + 40, -30, 30)};
+    const auto rutas = rp.proponerRutas(p1, p10, 50, llano, 0.0, nullptr, zonas);
+    QCOMPARE(rutas.size(), 4);
+    const PropuestaRuta &segura = rutas[0];
+    QVERIFY2(segura.ok, qPrintable(segura.motivo));
+    const double rumbo = p1.azimuthTo(p10);
+    for (const E_Punto &p : segura.puntos) {
+        const double lateral = p1.distanceTo(p.pos) * std::sin(qDegreesToRadians(p1.azimuthTo(p.pos) - rumbo));
+        QVERIFY2(std::fabs(lateral) < 1.0, qPrintable(QString::number(lateral)));
+        const double este = p1.distanceTo(p.pos) * std::sin(qDegreesToRadians(p1.azimuthTo(p.pos)));
+        QVERIFY2(este < 1500 - 40 || este > 1500 + 40, qPrintable(QStringLiteral("%1 en %2").arg(p.nombre).arg(este)));
+    }
+    // P6 se ha movido de su estacion (1500 m) a lo largo de la recta.
+    QVERIFY(segura.puntos[5].pos.distanceTo(p1.atDistanceAndAzimuth(1500, 90)) > 40.0);
+}
+
+// Una zona a evitar que cruza la recta (los poligonos que dibuja el operador):
+// las tres propuestas la rodean y la recta, que pasa por ella, lo avisa.
+void TestPlanificador::zonasAEvitar()
+{
+    RoutePlanner rp(alaFija());
+    const QGeoCoordinate p1(23.1, -82.4);
+    const QGeoCoordinate p10 = p1.atDistanceAndAzimuth(2700, 90);
+    auto llano = [](const QGeoCoordinate &) { return 100.0; };
+    const QVector<QVector<QGeoCoordinate>> zonas{rectangulo(p1, 1200, 1500, -150, 150)};
+    const auto rutas = rp.proponerRutas(p1, p10, 50, llano, 1000, nullptr, zonas);
+    QCOMPARE(rutas.size(), 4);
+    for (int i = 0; i < 3; ++i) {
+        QVERIFY2(rutas[i].ok, qPrintable(rutas[i].motivo));
+        QVERIFY2(rutas[i].metrosEnZonas < 1.0, qPrintable(rutas[i].nombre + ": " + rutas[i].motivo));
+        QVERIFY(rutas[i].revision.valida());
+    }
+    const PropuestaRuta &recta = rutas[3];
+    QVERIFY2(qAbs(recta.metrosEnZonas - 300.0) < 25.0, qPrintable(QString::number(recta.metrosEnZonas)));
+    QVERIFY2(recta.motivo.contains(QStringLiteral("zonas a evitar")), qPrintable(recta.motivo));
+    // Sin zonas, las mismas rutas no se apartan por nada: van por la recta.
+    const auto sinZonas = rp.proponerRutas(p1, p10, 50, llano, 1000);
+    QVERIFY(qAbs(sinZonas[0].revision.distancia - 2700.0) < 5.0);
+    QVERIFY(rutas[0].revision.distancia > sinZonas[0].revision.distancia + 10.0);
+}
+
+// Las propuestas cumplen con el dron tal como las recibe (trama del plan con
+// las posiciones truncadas a metros enteros): 10 puntos, modo valido y cada
+// tramo entre la distancia minima y la maxima, aun pegadas al limite. Y lo
+// que no cumple se detecta.
+void TestPlanificador::propuestasQueCumplenElProtocolo()
+{
+    DroneCharacteristics d = alaFija();
+    d.maxWaypointDistance = 500.0;
+    d.minWaypointDistance = 100.0;
+    RoutePlanner rp(d);
+    const QGeoCoordinate p1(23.1, -82.4);
+    auto ondulado = [p1](const QGeoCoordinate &c) {
+        const double dist = p1.distanceTo(c), az = qDegreesToRadians(p1.azimuthTo(c));
+        return 100.0 + 80.0 * std::sin(dist * std::sin(az) / 300.0) * std::cos(dist * std::cos(az) / 250.0);
+    };
+    // P10 a 4158 m: tramos de 462 m, cerca del maximo de 500.
+    const auto rutas = rp.proponerRutas(p1, p1.atDistanceAndAzimuth(4158, 70), 50, ondulado, 5000);
+    QCOMPARE(rutas.size(), 4);
+    for (const PropuestaRuta &pr : rutas) {
+        QVERIFY2(pr.ok, qPrintable(pr.motivo));
+        QCOMPARE(pr.puntos.size(), 10);
+        QCOMPARE(rp.cumpleConElDron(pr.puntos), QStringList());
+        QVERIFY2(!pr.motivo.contains(QStringLiteral("recibe el dron")), qPrintable(pr.motivo));
+        for (int i = 0; i + 1 < pr.puntos.size(); ++i) {
+            const double t = pr.puntos[i].distanciaA(pr.puntos[i + 1]);
+            QVERIFY2(t >= 100.0 + RoutePlanner::kMargenProtocolo - 0.01
+                         && t <= 500.0 - RoutePlanner::kMargenProtocolo + 0.01,
+                     qPrintable(QStringLiteral("%1 %2: %3 m").arg(pr.nombre).arg(i).arg(t)));
+        }
+    }
+    QList<E_Punto> mal = rutas[0].puntos;
+    mal[2].modo = 9;
+    QVERIFY(!rp.cumpleConElDron(mal).isEmpty());
+    mal = rutas[0].puntos;
+    mal.removeLast();
+    QVERIFY(!rp.cumpleConElDron(mal).isEmpty());
 }
 
 // Antes la validacion se paraba en el primer problema; ahora salen todos, y

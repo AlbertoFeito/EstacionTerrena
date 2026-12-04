@@ -3,15 +3,14 @@
 
 #include <QObject>
 #include "Mapa/MapaMision.h"
-#include "Mapa/PanelCapas.h"
-#include "Widgets/PanelFlotante.h"
 class VistaTelemetria;
+class BarraEstado;
+class MenusEstacion;
+class PanelesMapa;
 #include "Protocolo/ProyeccionMercator.h"
 #include "Protocolo/Tramas.h"
 #include "Protocolo/SeguimientoCumplidos.h"
-#include "Protocolo/MonitorEnlace.h"
 #include "Widgets/PanelVuelo.h"
-#include <QElapsedTimer>
 #include "Ci_Principal.h"
 #include "qfi/qfi_EADI.h"
 #include <QPixmap>
@@ -56,9 +55,6 @@ public:
     void conecciones();
     void preparaDataBase();
 
-signals:
-    void rutasActualizadas(); // <-- NUEVA
-
 public slots:
     void Conectado(bool conectado);
     void mostrarMuestraReproducida(const MuestraVuelo &m);
@@ -78,60 +74,16 @@ private slots:
     void on_EliminarPunto(QString s);
     void on_DetenerCO();
     void on_IniciarCO();
-    void actualizarMenuRutas();          // <-- NUEVO
-    void onRouteActionTriggered(QAction *action); // <-- NUEVO
 
 private:
     Ci_Principal *mPrincipal;
-    QMenu *mMenu;
-    QAction *aCerrar;
-
-    QMenu *mTema;
-    QActionGroup *aG_Tema;
-    QAction *aClaro, *aOscuro;
-
-    // Menu Capas: una accion por capa base del paquete (se rehace con
-    // actualizarMenuCapas) y el interruptor del panel de capas.
-    QMenu *mCapas;
-    QActionGroup *aG_Capas;
-    PanelFlotante *m_flotanteCapas = nullptr;
-    QAction *aPanelCapas = nullptr;
-    PanelCapas *m_panelCapas = nullptr;
-    void crearPanelCapas();
-    void actualizarMenuCapas();
-    void guardarCapas();
-
-    QMenu *mTrayectoria;
-    QAction *a10, *a20, *a100, *a500, *a1000, *aTodas;
-
-    QMenu *mRuta;
-    QAction *aRuta,*aGestionarDrones;
-
-
-    QMenu *mMenuMostrarRutas;            // <-- NUEVO
-    QActionGroup *m_rutasActionGroup;           // <-- NUEVO
-    QMap<QAction*, QString> m_actionToRoute; // <-- NUEVO
-    QAction *a_ocultarRutaAction;
-
-    QMenu *mEstadoDrone;
-    QAction *aEstadoDrone;
-    QAction *aVerGraficaDrone;
-    QActionGroup *aG_EstadoDrone;
-
-    QMenu *mLog;
-    QAction *aLogger;
-
-    QToolBar * toolBar;
-    QAction *aDistancia,*aLupa,*aLupaMas,*aLupaMen,*aPoligono;
-
-    void createMenus();
-    void createActions();
-    void createToolBar();
+    // Lo que viste la ventana (Ventana/): menus y barra de herramientas,
+    // paneles sobre el mapa y barra de estado.
+    MenusEstacion *m_menus = nullptr;
+    PanelesMapa *m_paneles = nullptr;
+    BarraEstado *m_barraEstado = nullptr;
 
     MapaMision *m_mapa = nullptr;
-    QLabel *m_lPosicionRaton = nullptr;
-    QTimer *m_timerCota = nullptr;       // la cota se pide al parar el raton
-    QGeoCoordinate m_posRaton;
     QString dirPaqueteMapa() const;
     void crearMapa();
     void pintarRutaEnMapa(bool visible);
@@ -153,7 +105,6 @@ private:
 
     Widget_Drones *m_wDrones;
 
-    Widget_Estado_Cuadroptero *m_wEstadoCuadroptero;
     Widget_ControlObjetivo *m_wControlObjetivo = nullptr;
     Widget_Mandos *m_wMandos;
     Widget_Mandos_Cuadroptero *m_wMandosCuadroptero;
@@ -173,79 +124,37 @@ private:
 
     bool m_ControlObjetivo = false;
     bool m_Conectado = false;
-    int TimerId;
     QTime start_time_;
     int vueloID;
     int dronID;
     int tipoDrone = 0;
     QString DronID = "";
 
-    //dataBase
-
-    QGeoCoordinate geoPosOld;
     QGeoCoordinate geoPos;
-
-//    bool bWidgetRuta = false;
     bool primeraCoordenada = false;
 
-    QList<E_Punto> m_ListPuntos{};
     QList<QPointF> listPuntoF{};
     SeguimientoCumplidos m_cumplidos;      // que puntos del plan ha cumplido el dron
     void marcarCumplidos(const QPointF &cumplir, const QGeoCoordinate &posDron);
     int m_puntoActual = -1;                // punto del plan al que va el dron
 
-    // Panel de vuelo (sobre el mapa) y estado del enlace (barra de estado).
+    // Panel de vuelo (sobre el mapa).
     PanelVuelo *m_panelVuelo = nullptr;
-    QAction *aDetalleTecnico = nullptr;
     // Lo que dice la telemetria se pinta en VistaTelemetria; aqui solo lo que
     // no es pintar (validar, casa, cumplidos, grabar).
     VistaTelemetria *m_vista = nullptr;
     void procesarTelemetria(const MuestraVuelo &m, int tipoDron, bool rumbosComoLibreriaAntigua);
-    MonitorEnlace m_monitor;
-    QElapsedTimer m_reloj;
-    QLabel *m_lEnlace = nullptr;
-    QLabel *m_lTiempoConexion = nullptr;   //!< "Conectado 00:12:34" en la barra de estado
-    QTimer *m_timerEnlace = nullptr;
-    MonitorEnlace::Estado m_estadoEnlace = MonitorEnlace::Estado::Desconectado;
-    qint64 m_ultimoPitido = 0;
-    void crearIndicadorEnlace();
-    void refrescarIndicadorEnlace();
-
-    // QObject interface
     void refrescarControlObjetivo();
     QVector<PuntoPlan> planConfirmado() const;
 
     // Puntos de ruta a enviar
     sPUNTOXYZ puntosEnviar[Tramas::kPuntosPlan];
 
-    //       AlturaWorker alturaWorker;
     std::unique_ptr<AlturaWorker> alturaWorkerPTR;
 
-    QTimer timer;
-
-    //widget de parametros en Mapa
-    QWidget* wParametros = nullptr;
-    QList<QWidget*> listWidgetParametros;
-    QFont fontParametros;
-
-    // Componentes
-    QWidget *leftPanel;
-    QWidget *mainArea;
-    // Widget overlay
-    QWidget *overlayWidget;
-    QLabel *overlayLabel;
-    QPushButton *overlayButton;
-    // Posicionamiento inicial
-    void updateOverlayPosition();
-    // Panel de rutas (Widget_Puntos) flotando abajo, encima del mapa.
-    PanelFlotante *m_flotanteRuta = nullptr;
-    void crearPanelRutas();
-    void colocarPaneles();
     // Botones de enviar fijos debajo de su pestaña, por el widget del que salieron.
     QHash<QObject *, QPushButton *> m_botonesFijos;
 
-
-    QGeoCoordinate m_proximoPunto;
 
     sMANDOS mandos;
 
@@ -253,11 +162,7 @@ private:
     void updateStatus(double lat, double lon, bool isValid);
     bool eventFilter(QObject *obj, QEvent *event) override;
 
-    // ===== EN LA SECCIÓN private =====
     bool m_esperandoPuntoInicial;
-
-protected:
-    void timerEvent(QTimerEvent *event) override;
 };
 
 #endif // CCONTROLADORA_H

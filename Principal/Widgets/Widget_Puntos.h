@@ -33,6 +33,8 @@
 #include <QProgressDialog>
 #include <QSet>
 
+#include <functional>
+
 #include "Planificacion/ModeloRuta.h"
 
 // ============================================================================
@@ -53,6 +55,11 @@ class Widget_Puntos : public QWidget
     Q_OBJECT
 
 public:
+    //! Quien da las zonas a evitar al proponer rutas (los poligonos dibujados
+    //! en el mapa); lo pone CControladora, que es quien tiene el mapa.
+    using FuenteZonas = std::function<QVector<QVector<QGeoCoordinate>>()>;
+    void setFuenteZonas(FuenteZonas fuente) { m_fuenteZonas = std::move(fuente); }
+
     /**
      * @brief Constructor.
      * @param alturaWorker Worker de alturas (para obtener elevación del terreno).
@@ -268,6 +275,7 @@ private:
     void calcularPropuestas();
     void ponerPuntos(const QList<E_Punto> &puntos);
     VentanaPropuestas *m_propuestas = nullptr;   // rutas propuestas (se crea al abrirla)
+    FuenteZonas m_fuenteZonas;                   // zonas a evitar al proponer (puede no haber)
     VentanaInforme *m_informe = nullptr;   // ventana del analisis (se crea al abrirla)
 
 protected:

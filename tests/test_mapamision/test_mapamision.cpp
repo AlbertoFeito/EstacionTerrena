@@ -193,6 +193,9 @@ private slots:
     void repintarMueveSoloElPuntoCambiado();
     void cumplidosSeOlvidan();
     void puntoConCentroYCircunferencia();
+    void dibujosSeGuardanYVuelven();
+    void zonasDibujadasParaProponer();
+    void editarYBorrarDibujos();
 
 private:
     QTemporaryDir m_dir;
@@ -324,17 +327,22 @@ void TestMapaMision::zonaTapadaPorLosPaneles()
     QVERIFY(qAbs(fila(punto) - (mapa->height() - tapado) / 2.0) < 3.0);
 }
 
-// El panel de capas: «Mapa base» con las dos bases (una marcada) y
-// «Superpuestas» con el hibrido y la capa fija; marcar casillas cambia el mapa.
+// El panel de capas: «Mapa base» con las dos bases (una marcada),
+// «Superpuestas» con el hibrido y la capa fija, y «Del operador» con las zonas
+// dibujadas; marcar casillas cambia el mapa.
 void TestMapaMision::panelDeCapas()
 {
     PanelCapas panel(m_mision);
     QTreeWidget *arbol = panel.arbol();
-    QCOMPARE(arbol->topLevelItemCount(), 2);
+    QCOMPARE(arbol->topLevelItemCount(), 3);
     QTreeWidgetItem *bases = arbol->topLevelItem(0);
     QTreeWidgetItem *encima = arbol->topLevelItem(1);
     QCOMPARE(bases->childCount(), 2);
     QCOMPARE(encima->childCount(), 2);   // hibrido y costa
+    QTreeWidgetItem *operador = arbol->topLevelItem(2);
+    QCOMPARE(operador->childCount(), 1);
+    QCOMPARE(operador->child(0)->text(0), QStringLiteral("Zonas dibujadas (0)"));
+    QCOMPARE(operador->child(0)->checkState(0), Qt::Checked);
 
     QTreeWidgetItem *osm = nullptr;
     for (int i = 0; i < bases->childCount(); ++i)
@@ -356,6 +364,19 @@ void TestMapaMision::panelDeCapas()
     QCOMPARE(costa->text(0), QStringLiteral("Costa"));
     costa->setCheckState(0, Qt::Checked);
     QVERIFY(m_mision->capasFijas().first().visible);
+
+    // Un dibujo nuevo sale en el numero; desmarcar apaga la capa.
+    libmapa::MapFeature f;
+    f.layerId = QStringLiteral("dibujos");
+    f.kind = libmapa::GeometryKind::Polygon;
+    f.geometry = {QGeoCoordinate(23.10, -82.40), QGeoCoordinate(23.12, -82.40), QGeoCoordinate(23.12, -82.37)};
+    QVERIFY(m_mision->mapa()->addFeature(f) >= 0);
+    QCoreApplication::processEvents();
+    QTreeWidgetItem *zonas = arbol->topLevelItem(2)->child(0);
+    QCOMPARE(zonas->text(0), QStringLiteral("Zonas dibujadas (1)"));
+    zonas->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!m_mision->dibujosVisibles());
+    QVERIFY(m_mision->zonasDibujadas().isEmpty());
 }
 
 // Lo que se guarda en conf.ini y se restaura al arrancar: base, hibrido, sus
@@ -689,6 +710,130 @@ void TestMapaMision::puntoConCentroYCircunferencia()
         QVERIFY(qAlpha(img.pixel(c + int(6 * dpr), c)) < 40);            // hueco
         QVERIFY(qAlpha(img.pixel(c + int(9 * dpr), c)) > 200);           // circunferencia
     }
+}
+
+// Lo que dibuja el operador se guarda solo en el fichero de dibujos y vuelve
+// al abrir otra vez la estacion, visible y sin que "deshacer" se lo lleve; la
+// ruta, la casa y las capas del paquete no entran en ese fichero.
+void TestMapaMision::dibujosSeGuardanYVuelven()
+{
+    const QString fichero = m_dir.path() + QStringLiteral("/dibujos.sqlitedb");
+    QFile::remove(fichero);
+    {
+        QWidget ventana;
+        auto *mision = new MapaMision(m_dir.path() + "/mapa.json", &ventana, fichero);
+        QVERIFY(mision->mapa()->featuresInLayer(QStringLiteral("dibujos")).isEmpty());
+        libmapa::MapFeature f;
+        f.layerId = QStringLiteral("dibujos");
+        f.kind = libmapa::GeometryKind::Polygon;
+        f.name = QStringLiteral("Zona prohibida");
+        f.geometry = {QGeoCoordinate(23.10, -82.40), QGeoCoordinate(23.12, -82.40),
+                      QGeoCoordinate(23.12, -82.37)};
+        QVERIFY(mision->mapa()->addFeature(f) >= 0);
+        mision->pintarRuta(rutaDePrueba(), true);
+        mision->ponerHome(kHabana);
+        // El guardado va con antirebote (medio segundo): se espera a que escriba.
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fichero), 3000);
+        QTest::qWait(700);
+        // Al salir de la aplicacion se guarda lo pendiente (aqui, a mano).
+        mision->mapa()->saveFeaturesNow();
+        // MapaMision es hija del mapa y el mapa de la ventana: se van con ella.
+    }
+    QWidget ventana;
+    auto *mision = new MapaMision(m_dir.path() + "/mapa.json", &ventana, fichero);
+    const auto dibujos = mision->mapa()->featuresInLayer(QStringLiteral("dibujos"));
+    QCOMPARE(dibujos.size(), 1);
+    QCOMPARE(dibujos.first().name, QStringLiteral("Zona prohibida"));
+    QCOMPARE(dibujos.first().kind, libmapa::GeometryKind::Polygon);
+    bool dibujosVisible = false;
+    for (const libmapa::LayerInfo &c : mision->mapa()->featureLayers())
+        if (c.id == QStringLiteral("dibujos"))
+            dibujosVisible = c.visible;
+    QVERIFY(dibujosVisible);
+    QVERIFY(mision->mapa()->featuresInLayer(QStringLiteral("ruta")).isEmpty());
+    QVERIFY(mision->mapa()->featuresInLayer(QStringLiteral("mision")).isEmpty());
+    // Las capas fijas del paquete siguen ahi, ocultas como siempre.
+    QVERIFY(!mision->capasFijas().isEmpty());
+    for (const CapaMapa &c : mision->capasFijas())
+        QVERIFY(!c.visible);
+    for (int i = 0; i < 10 && mision->mapa()->canUndo(); ++i)
+        mision->mapa()->undo();
+    QCOMPARE(mision->mapa()->featuresInLayer(QStringLiteral("dibujos")).size(), 1);
+}
+
+// Las zonas a evitar al proponer rutas: los poligonos de la capa de dibujos
+// (cada parte, uno), no las lineas ni la ruta; con la capa apagada, ninguna.
+void TestMapaMision::zonasDibujadasParaProponer()
+{
+    QVERIFY(m_mision->zonasDibujadas().isEmpty());
+    libmapa::MapFeature f;
+    f.layerId = QStringLiteral("dibujos");
+    f.kind = libmapa::GeometryKind::Polygon;
+    f.geometry = {QGeoCoordinate(23.10, -82.40), QGeoCoordinate(23.12, -82.40), QGeoCoordinate(23.12, -82.37)};
+    QVERIFY(m_mision->mapa()->addFeature(f) >= 0);
+    libmapa::MapFeature linea = f;
+    linea.kind = libmapa::GeometryKind::Polyline;
+    QVERIFY(m_mision->mapa()->addFeature(linea) >= 0);
+    m_mision->pintarRuta(rutaDePrueba(), true);
+    const auto zonas = m_mision->zonasDibujadas();
+    QCOMPARE(zonas.size(), 1);
+    QCOMPARE(zonas.first().size(), 3);
+    QVERIFY(m_mision->mapa()->setFeatureLayerVisible(QStringLiteral("dibujos"), false));
+    QVERIFY(m_mision->zonasDibujadas().isEmpty());
+}
+
+// Editar dibujos: la ruta deja de poder elegirse (Supr no le quita puntos) y
+// vuelve al cambiar de herramienta; Supr borra el poligono elegido; «borrar
+// todos» vacia la capa. Repintar la ruta no cuenta como cambio de dibujos.
+void TestMapaMision::editarYBorrarDibujos()
+{
+    auto seleccionable = [this](const QString &id) {
+        for (const libmapa::LayerInfo &c : m_mision->mapa()->featureLayers())
+            if (c.id == id)
+                return c.selectable;
+        return false;
+    };
+    QSignalSpy cambios(m_mision, &MapaMision::dibujosCambiados);
+    QSignalSpy fin(m_mision, &MapaMision::edicionDibujosTerminada);
+    libmapa::MapFeature f;
+    f.layerId = QStringLiteral("dibujos");
+    f.kind = libmapa::GeometryKind::Polygon;
+    f.geometry = {QGeoCoordinate(23.10, -82.40), QGeoCoordinate(23.12, -82.40), QGeoCoordinate(23.12, -82.37)};
+    const qint64 a = m_mision->mapa()->addFeature(f);
+    QVERIFY(m_mision->mapa()->addFeature(f) >= 0);
+    QCOMPARE(m_mision->numeroDibujos(), 2);
+    m_mision->pintarRuta(rutaDePrueba(), true);
+    const int avisos = cambios.count();
+    m_mision->pintarRuta(rutaDePrueba(), true);
+    QCOMPARE(cambios.count(), avisos);
+
+    QVERIFY(seleccionable(QStringLiteral("ruta")));
+    m_mision->editarDibujos(true);
+    QVERIFY(m_mision->editandoDibujos());
+    QVERIFY(!seleccionable(QStringLiteral("ruta")));
+
+    // Supr con un poligono elegido (y el raton lejos de sus vertices) lo borra.
+    m_mision->mapa()->selectFeature(a);
+    QWidget *vista = m_mision->mapa();   // la vista de libmapa: el hijo que recibe el teclado
+    for (QWidget *w : m_mision->mapa()->findChildren<QWidget *>())
+        if (w->focusPolicy() == Qt::StrongFocus)
+            vista = w;
+    QTest::mouseMove(vista, QPoint(5, 5));
+    QTest::keyClick(vista, Qt::Key_Delete);
+    QCOMPARE(m_mision->numeroDibujos(), 1);
+
+    // Otra herramienta cierra la edicion y devuelve la ruta.
+    m_mision->medirDistancia(true);
+    QCOMPARE(fin.count(), 1);
+    QVERIFY(!m_mision->editandoDibujos());
+    QVERIFY(seleccionable(QStringLiteral("ruta")));
+    m_mision->medirDistancia(false);
+    QCOMPARE(fin.count(), 1);   // ya no estaba editando: no se avisa otra vez
+
+    m_mision->borrarDibujos();
+    QCOMPARE(m_mision->numeroDibujos(), 0);
+    QVERIFY(m_mision->zonasDibujadas().isEmpty());
+    QVERIFY(!m_mision->mapa()->featuresInLayer(QStringLiteral("ruta")).isEmpty());
 }
 
 QTEST_MAIN(TestMapaMision)

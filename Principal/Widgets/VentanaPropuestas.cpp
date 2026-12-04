@@ -57,6 +57,7 @@ VentanaPropuestas::VentanaPropuestas(AlturaWorker *alturaWorker, QWidget *padre)
 
     m_alcance = new QLabel(this);
     m_alcance->setWordWrap(true);
+    m_alcance->setTextFormat(Qt::RichText);
 
     m_tabla = new QTableWidget(this);
     m_tabla->setColumnCount(7);
@@ -105,9 +106,10 @@ double VentanaPropuestas::anchoPasillo() const
     return m_pasillo->value();
 }
 
-// Una fila por propuesta, con lo que hace falta para compararlas, y cuanto
-// podia apartarse de la recta (el pasillo se dibuja en el mapa).
-void VentanaPropuestas::mostrar(const QVector<PropuestaRuta> &propuestas, const PasilloRuta &pasillo)
+// Una fila por propuesta, con lo que hace falta para compararlas, cuanto
+// podia apartarse de la recta (el pasillo se dibuja en el mapa) y cuantas
+// zonas dibujadas (\a zonas) ha intentado no cruzar.
+void VentanaPropuestas::mostrar(const QVector<PropuestaRuta> &propuestas, const PasilloRuta &pasillo, int zonas)
 {
     m_propuestas = propuestas;
     if (pasillo.contorno.isEmpty()) {
@@ -125,6 +127,14 @@ void VentanaPropuestas::mostrar(const QVector<PropuestaRuta> &propuestas, const 
             texto += tr(" Pedir más pasillo no cambia nada: para tener más sitio, acerca P10.");
         m_alcance->setText(texto);
     }
+    // Las zonas a evitar: los poligonos dibujados con la herramienta de la barra.
+    if (!pasillo.contorno.isEmpty())
+        m_alcance->setText(m_alcance->text() + QStringLiteral("<br>")
+                           + (zonas > 0 ? (zonas == 1 ? tr("Evita el polígono dibujado en el mapa")
+                                                      : tr("Evita los %1 polígonos dibujados en el mapa").arg(zonas))
+                                              + tr(": las rutas lo rodean si cabe en el pasillo; si no, se avisa.")
+                                        : tr("Para que una ruta evite una zona, dibújala como polígono en el mapa "
+                                             "(botón de polígono de la barra) y pulsa «Calcular».")));
     emit pasilloPrevio(pasillo.contorno);
     m_tabla->blockSignals(true);
     m_tabla->setRowCount(propuestas.size());

@@ -50,7 +50,10 @@ public:
     //! carpeta que lo tiene), como en los ejemplos de libmapa. El mapa hibrido
     //! y las capas fijas del paquete arrancan ocultos (se encienden desde el
     //! panel de capas). \a padre es el widget donde se incrusta.
-    MapaMision(const QString &paquete, QWidget *padre);
+    //! Con \a ficheroDibujos, lo que dibuja el operador (capa "Dibujos") se
+    //! carga de ese fichero al abrir y se guarda en el cada vez que cambia
+    //! (y al salir de la aplicacion); la ruta y la mision no se guardan ahi.
+    MapaMision(const QString &paquete, QWidget *padre, const QString &ficheroDibujos = QString());
 
     //! El widget del mapa, para meterlo en un layout o colgarle overlays.
     libmapa::MapWidget *mapa() const;
@@ -133,6 +136,9 @@ public:
     //! El pasillo en que busca el optimizador, sombreado translucido; vacio,
     //! se quita.
     void ponerPasillo(const QVector<QGeoCoordinate> &contorno);
+    //! Los poligonos que ha dibujado el operador (capa Dibujos) y se ven: las
+    //! zonas que «Proponer ruta» intenta no cruzar. Cada parte, un poligono.
+    QVector<QVector<QGeoCoordinate>> zonasDibujadas() const;
     //! true si la ruta esta dibujada.
     bool rutaVisible() const { return !m_puntos.isEmpty(); }
     //! Pinta de verde el punto \a indice, ya cumplido por el dron.
@@ -151,6 +157,19 @@ public:
     void zoomMas();
     void zoomMenos();
     void dibujarPoligono();
+    //! Editar los dibujos del operador: clic elige un poligono, se arrastran
+    //! sus vertices o el poligono entero y Supr borra el vertice bajo el
+    //! raton o, si no hay, el poligono. Mientras dura, la ruta no se puede
+    //! elegir (Supr no puede quitarle puntos). false vuelve a Navegar.
+    void editarDibujos(bool activa);
+    bool editandoDibujos() const;
+    //! Cuantas entidades hay en la capa de dibujos.
+    int numeroDibujos() const;
+    //! Borra todos los dibujos del operador (se guarda solo, como al dibujar).
+    void borrarDibujos();
+    //! La capa de dibujos se ve (y cuenta como zonas a evitar) o no.
+    bool dibujosVisibles() const;
+    void ponerDibujosVisibles(bool visibles);
 
     //! Lleva \a pos al centro de la parte que se ve, sin cambiar el zoom.
     void centrarEn(const QGeoCoordinate &pos);
@@ -172,8 +191,19 @@ signals:
     //! Ha cambiado la capa base, el hibrido o alguna capa fija (para que el
     //! panel y el menu de capas se pongan al dia).
     void capasCambiadas();
+    //! La herramienta de editar dibujos se ha cerrado (otra herramienta o
+    //! editarDibujos(false)): para desmarcar su boton.
+    void edicionDibujosTerminada();
+    //! Ha cambiado el numero de dibujos (para el panel de capas).
+    void dibujosCambiados();
+    //! Algo que libmapa no ha dejado hacer al editar (p. ej. quitar un vertice
+    //! de un triangulo), para la barra de estado.
+    void avisoEdicion(const QString &motivo);
 
 private:
+    void guardarDibujosEn(const QString &fichero);
+    void salirDeEdicion();
+    void avisarSiCambianDibujos();
     void ocultarCapasDelPaquete();
     static bool esCapaDeLaEstacion(const QString &id);
     void crearCapas();
@@ -188,6 +218,7 @@ private:
     static QString idCapa(CapaBase capa);
 
     libmapa::MapWidget *m_mapa = nullptr;
+    int m_numeroDibujos = -1;  // ultimo numero avisado (dibujosCambiados)
     int m_tapadoAbajo = 0;     // pixeles que tapan los paneles flotantes
     int m_tapadoDerecha = 0;
 

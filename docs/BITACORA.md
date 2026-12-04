@@ -1563,3 +1563,399 @@ en la ventana. Ahora hay una línea fija en gris bajo el campo del pasillo:
 - para ir justo por la recta, está la fila «Recta».
 
 El tooltip del campo dice el rango y el valor por defecto (1.000 m).
+
+## 36. Menús, paneles y barra de estado fuera de CControladora
+
+Último paso del punto 4 del plan de mejora («Partir las clases grandes»).
+`CControladora.cpp` tenía unas 1.500 líneas: además de coordinar el enlace,
+la telemetría y el plan, creaba todos los menús, la barra de herramientas,
+los paneles flotantes, su colocación y la barra de estado. Antes de empezar
+se miró con graphify (el grafo del código, que el usuario pidió montar en esta
+sesión): solo `main` crea `CControladora`, y los paneles flotantes y las
+acciones solo cuelgan de ella, así que se podían sacar sin tocar nada más.
+
+Tres clases nuevas en `Principal/Ventana/`, «lo que viste la ventana». El
+código es el de antes, movido, y solo cambia lo justo para vivir fuera:
+
+- **`MenusEstacion`**:
+  - los menús Menu, Capas, Tema, Estado_Drone, Rutas y Logger, con sus
+    acciones;
+  - la barra de herramientas del mapa (medir, ampliar por recuadro, acercar,
+    alejar, polígono);
+  - el menú Capas al día con las capas del paquete;
+  - «Rutas → Mostrar ruta» siguiendo al panel de rutas;
+  - la medida en la barra de estado.
+
+  El grupo de rutas se conecta una vez (antes se desconectaba y reconectaba
+  en cada rehecho para nada: quitar acciones no dispara `triggered`).
+- **`PanelesMapa`**:
+  - los paneles flotantes de rutas y de capas, con sus acciones (Ctrl+R,
+    Ctrl+L);
+  - lo que recuerda `conf.ini` ([VENTANAS] y [CAPAS]);
+  - la colocación sobre el mapa (lo tapado se lo dice a `MapaMision`);
+  - la del panel de vuelo y las gráficas, al cambiar de tamaño el mapa o la
+    ventana.
+- **`BarraEstado`**:
+  - el indicador del enlace, con su monitor, el pitido y el aviso al perder
+    datos;
+  - el tiempo de conexión, con la nota «Enlace cerrado… tras…» en el log;
+  - la posición del ratón con la cota, que se pide al pararse.
+
+`CControladora` se queda con lo suyo:
+- crear la ventana y las pestañas;
+- conectar el enlace;
+- la telemetría que no es pintar;
+- el plan y sus acuses;
+- los cumplidos, la grabación y la reproducción.
+
+Pasa a 892 líneas. De paso se quitaron miembros que nadie usaba:
+- el menú `mTrayectoria` y sus acciones `a10`…`aTodas`;
+- `overlayWidget`, `leftPanel`, `wParametros`, `timer` y `TimerId`;
+- `geoPosOld`, `m_ListPuntos`, `m_proximoPunto` y `m_wEstadoCuadroptero`;
+- un `timerEvent` vacío;
+- la señal `rutasActualizadas`, que no emitía nadie.
+
+**Cómo se comprobó que nada cambia.**
+
+- Compila y pasan las 123 pruebas.
+- Con un paquete de mapa de prueba, se compilaron aparte `main` y la rama y
+  se sacaron las mismas diez capturas con las dos:
+  - al arrancar con los paneles abiertos;
+  - cada menú desplegado, Rutas → Mostrar ruta incluido;
+  - los paneles cerrados desde el menú y vueltos a abrir.
+
+  Las diez son **idénticas píxel a píxel**, y `conf.ini` registra el cierre y
+  la reapertura igual.
+- Con el simulador por TCP:
+  - el indicador sale en verde con las tramas por segundo y «Conectado
+    00:00:05»;
+  - «Detalle técnico» se abre y recoloca el panel;
+  - la herramienta de medir dibuja y escribe «Azimut… Distancia…» en la
+    barra;
+  - al desconectar sale «Sin enlace», «Última conexión 00:00:10» y la nota
+    en el log.
+
+**Un fallo que ya estaba.** Al sacar las capturas, `main` (sin estos cambios)
+se cayó a veces al arrancar con «malloc(): unaligned tcache chunk detected».
+No se ha encontrado la causa: lo que se sabe y el siguiente paso están en
+`PENDIENTES.md`, «Fallos por investigar». Con la rama, 1 caída en unos 45
+arranques, frente a unas 3 de cada 66 en `main`: no lo empeora, pero tampoco
+se puede decir que lo arregle.
+
+## 37. Los polígonos del operador se guardan
+
+**Problema.** El mapa se abre con `autosaveFeatures = false` para no escribir
+en el fichero de entidades del paquete de mapas. La consecuencia era que lo que
+dibujaba el operador (una zona prohibida, un área de búsqueda) se perdía al
+cerrar la estación. Estaba aparcado en `PENDIENTES.md`.
+
+**Qué se hace.**
+- `MapaMision` recibe un tercer argumento opcional, el fichero de dibujos.
+  `CControladora` le pasa `Recursos/data/dibujos.sqlitedb`, junto a las demás
+  bases de la estación y fuera del paquete, que sigue sin tocarse.
+- Con ese fichero se llama a `setFeaturesDbFile` de libmapa. Si el fichero
+  existe, lo carga; desde entonces cada alta, edición o borrado se guarda solo,
+  medio segundo después del último cambio. Al salir (`aboutToQuit`) se llama a
+  `saveFeaturesNow`, para no perder lo que el antirebote aún no había escrito.
+- Solo se guardan las capas del usuario. Las capas fijas del paquete ya las
+  excluía libmapa, y la ruta y la misión ya estaban marcadas como transitorias
+  (`setFeatureLayerTransient`). Así, enseñar una ruta en el mapa no la copia
+  en el fichero de dibujos.
+- **El orden importa.** Cargar el fichero reemplaza todo el contenido del mapa:
+  libmapa vuelve a poner sola las capas del paquete, pero no las de la
+  estación. Por eso se carga antes de `ocultarCapasDelPaquete` y
+  `crearCapas`. Además, `ocultarCapasDelPaquete` ya no oculta la capa de
+  dibujos que acaba de venir del fichero.
+- Tras cargar se vacía el historial de deshacer: un «deshacer» no debe quitar
+  los dibujos de la sesión anterior.
+
+**Cómo se ha comprobado.**
+- Test nuevo `dibujosSeGuardanYVuelven` en `test_mapamision`. Dibuja un
+  polígono, pinta la ruta y la casa, espera al guardado y abre otro
+  `MapaMision` con el mismo fichero. Comprueba cuatro cosas:
+  - el polígono vuelve con su nombre, y su capa está visible;
+  - la ruta y la misión llegan vacías;
+  - las capas fijas siguen ocultas;
+  - deshacer no se lleva el polígono.
+- Suman 124 tests, y todos pasan.
+- En la estación, en Xvfb:
+  - se dibujó un polígono con la herramienta de la barra, se cerró con
+    Menú → Cerrar y, al volver a abrir, el polígono seguía ahí;
+  - con «Ver en el mapa» la ruta se pintó, y el fichero siguió con una sola
+    entidad y dos capas (`General` y `Dibujos`).
+
+## 38. La caída al arrancar: el log se escribía desde otros hilos
+
+**Síntoma.** La estación se caía a veces al arrancar con «malloc(): unaligned
+tcache chunk detected». Pasaba unas 3 veces de cada 66 en la nube, sobre todo
+justo después de los mensajes del lector de teselas de libmapa. Estaba en
+`PENDIENTES.md`, «Fallos por investigar» (§36).
+
+**Cómo se encontró.**
+- Con AddressSanitizer en la estación **y en libmapa**: 40 arranques limpios.
+- valgrind, dejándolo llegar al final del arranque: nada real.
+- ThreadSanitizer: sin un Qt instrumentado no ve los cerrojos de Qt y da
+  sobre todo falsas alarmas.
+- Que desapareciera con todas estas herramientas, que cambian los tiempos,
+  apuntaba a una carrera entre hilos. Dos pruebas lo confirmaron:
+  - con la memoria liberada rellenada de basura
+    (`GLIBC_TUNABLES=glibc.malloc.perturb=165`), la caída pasó a 6 de cada 50
+    arranques;
+  - en una sola CPU (`taskset -c 0`), 0 de 50.
+- La pila de gdb en el fallo: el hilo principal maquetando texto
+  (`QTextEngine::itemize`) y los demás hilos parados. El montón ya estaba
+  roto de antes.
+
+**La causa.** `LogHandler` instala el manejador de mensajes de Qt, que recibe
+los `qDebug`/`qInfo` de **todos** los hilos. El manejador añadía cada línea a
+la ventana del log (`QPlainTextEdit::appendPlainText`) desde el hilo que
+escribía. Su cerrojo solo ordena a los que escriben; el hilo de la interfaz
+no lo toma para pintar. Así que, cuando el lector de teselas de libmapa
+escribía `"satelital" z 3 pedidas 9 obtenidas 0`, el documento de texto de
+la ventana se modificaba desde ese hilo mientras la interfaz maquetaba texto.
+Un widget solo se puede tocar desde su hilo.
+
+**El arreglo.** `appendLogMessage` comprueba el hilo:
+- si se llama desde el hilo de la ventana, añade la línea al momento, como
+  siempre;
+- si se llama desde otro, la encola a ese hilo (`QMetaObject::invokeMethod`
+  con `Qt::QueuedConnection`).
+
+El manejador pasa por ahí. La escritura en `log.txt` y en la consola no
+cambia: sigue en el hilo que escribe, bajo el cerrojo. `getlogtext` también
+toma el cerrojo, porque cualquier hilo escribe `logtext`.
+
+**Comprobado.**
+- Test nuevo `test_log`. Desde otro hilo hace 200 `qDebug` y 200
+  `appendLogMessage` mientras la interfaz escribe las suyas, y comprueba que
+  las del otro hilo no entran hasta que la interfaz atiende sus eventos.
+  Con el `LogHandler` antiguo, la prueba ni siquiera termina.
+- Pasan las 127 pruebas.
+- La prueba que antes daba 6 caídas en 50 (cuatro CPU, memoria rellenada):
+  **0 en 60 arranques**.
+
+## 39. «Proponer ruta»: afinado, zonas a evitar y ruta comprobada como la recibe el dron
+
+Tres de las mejoras aparcadas en §33, más una condición que pidió el usuario:
+que todo lo que se toque cumpla el protocolo de comunicación con el dron.
+
+**La conversión al protocolo, en un solo sitio (`Protocolo/PlanDron`).**
+Pasar cada punto de la ruta a la trama del plan (`sPUNTOXYZ`) vivía dentro de
+`CControladora` (`sL_cambiaProyeccion` y `onEnviaPlan`), y nadie más podía
+usarlo. Ahora está en `PlanDron`, y lo usan la estación al enviar y el
+planificador para comprobar sus propuestas. El protocolo no cambia: Mercator
+de `ProyeccionMercator`, norte primero, **truncado a metros enteros**, modo,
+altura, velocidad en m/s y los parámetros a 0. Los bytes los sigue armando
+`Tramas`. `test_tramas` compara byte a byte la trama armada con el código
+antiguo (copiado tal cual en el test) y con `PlanDron`, en Cuba, en el
+hemisferio sur y en España: son idénticas.
+
+Al enviar, una ruta que la trama no puede llevar ya no se manda: que no sean
+10 puntos (antes se ignoraba en silencio), un modo fuera de 0..4 (cabe en su
+byte, pero el protocolo dice 0..4; antes se mandaba cualquier número de la
+tabla) o un número sin dato. Se avisa y queda en el log.
+
+**Lo que el truncado supone para las propuestas.** El dron recibe cada
+posición truncada a metros enteros, hasta ~1,4 m de la planificada, así que
+un tramo puede cambiar hasta ~2,8 m. Una propuesta pegada a la distancia
+máxima entre puntos podía quedar fuera para el dron. Ahora:
+- el optimizador usa 3 m de holgura (`kMargenProtocolo`) sobre la distancia
+  mínima y la máxima;
+- cada propuesta se comprueba con las posiciones como llegan al dron
+  (`cumpleConElDron`), y lo que no cumpla sale en su motivo.
+
+**Afinado: los puntos también se mueven a lo largo de la recta.** La rejilla
+de §33 solo movía cada punto a los lados de su estación, fija cada largo/9.
+Después de la rejilla, cada ruta se afina con el mismo coste que la rejilla,
+en posiciones continuas:
+- cada punto intermedio se prueba en 8 direcciones (a lo largo, a los lados y
+  en diagonal), con pasos de ~50 m que bajan hasta 5 m;
+- un punto se queda donde baja el coste, sin salir del pasillo pedido ni de
+  entre P1 y P10;
+- al mover un punto solo se miden otra vez sus dos tramos.
+
+Con el terreno de libmapa, el cálculo entero tarda unos 0,2–0,35 s.
+
+**Zonas a evitar: los polígonos que dibuja el operador.** `proponerRutas`
+recibe polígonos. Cada metro de tramo dentro de uno cuesta como 200 m de
+recorrido, y cada punto dentro, más. No está prohibido: si no hay forma de
+rodearlo en el pasillo, la ruta pasa y su motivo dice cuántos metros.
+
+La estación le pasa los polígonos visibles de la capa Dibujos
+(`MapaMision::zonasDibujadas`, a través de `CControladora`, que es quien
+tiene el mapa). Así la herramienta de polígono y su guardado (§37) sirven
+para marcar zonas prohibidas. Las capas fijas del paquete no se usan todavía:
+no todas son zonas a evitar (`PENDIENTES.md`). La ventana dice cuántos
+polígonos ha tenido en cuenta, o cómo dibujar uno.
+
+**Comprobado.**
+- Tests nuevos:
+  - `afinarMueveALoLargoDeLaRecta`: con pasillo 0, P6 sale de una zona
+    corriéndose por la recta;
+  - `zonasAEvitar`: las tres propuestas rodean un rectángulo que cruza la
+    recta, y la Recta avisa;
+  - `propuestasQueCumplenElProtocolo`: tramos de 462 m con 500 de máximo y
+    terreno ondulado;
+  - `planDronComoLaEstacionDeAntes` y `planDronNoArmaLoQueNoCabe`;
+  - `zonasDibujadasParaProponer`.
+- `pasilloQueCabe` cambia su número por la holgura: 733 m en el centro en vez
+  de 764.
+- Pasan las 133 pruebas.
+- En la estación con el simulador por TCP:
+  - con un polígono dibujado sobre P5–P6, las propuestas lo rodean por el
+    norte (vista previa en el mapa) y la Recta avisa de 539 m dentro;
+  - se usó la Equilibrada y se envió. El simulador dijo «Plan recibido: 10
+    puntos» y voló cumpliendo P1, P2 y P3, y la estación los reconoció
+    («P4 / 10»). Para eso, los metros que devuelve el dron tienen que coincidir
+    con los de `PlanDron`.
+
+**Visto de paso** (anotado para quien programa el autopiloto): la distancia
+mínima y máxima del dron se mide aquí sobre el terreno, y el plan va en metros
+Mercator, un ~9 % más largos en Cuba. Si el autopiloto mide en Mercator, ve
+los tramos más largos de lo que la estación calcula.
+
+## 40. Manual de usuario
+
+**Qué.** `docs/MANUAL.html` y su PDF (`docs/EstacionTerrena_Manual.pdf`, 30
+páginas A4). Está dividido por módulos y, en cada uno, por acciones:
+
+1. primeros pasos y vista general numerada;
+2. enlace;
+3. instrumentos y panel de vuelo;
+4. mapa, capas y herramientas;
+5. rutas;
+6. proponer ruta;
+7. mandos;
+8. ganancias;
+9. drones;
+10. grabar y reproducir;
+11. logger y tema;
+12. una misión completa con el simulador;
+13. atajos;
+14. problemas frecuentes.
+
+Lleva 42 capturas en `docs/manual/` (3,3 MB): JPEG las pantallas con mapa,
+PNG los recortes de interfaz.
+
+**Por qué así.** El README explica cómo está hecha la estación y cómo
+probarla. Quien la usa en el campo necesita otra cosa: qué botón pulsar para
+cada tarea y qué significa lo que ve. Las capturas salen de la estación de
+verdad (Xvfb a 1366×768) con `simulador_dron` conectado por TCP, así que lo que
+enseñan es lo que hace hoy el programa:
+
+- una ruta con errores y su análisis;
+- las propuestas que rodean la loma y las zonas;
+- el envío y la confirmación;
+- la misión volada con los puntos cumplidos;
+- la reproducción del vuelo grabado.
+
+Para que el mapa no saliera vacío (el paquete de pruebas no trae teselas), se
+bajaron con `fill_tiles` de libmapa 682 teselas de Esri Clarity, solo de la
+costa de La Habana (z8–z16). Están en el paquete de pruebas de la sesión, no en
+el repo.
+
+El texto se comprobó contra el código: menús y atajos de `MenusEstacion`,
+teclas de `MapView`, tooltips de Mandos y casillas de Ganancias. Solo se
+listan los atajos que salen en los menús.
+
+**Visto al hacerlo.** Los polígonos dibujados no se pueden borrar ni ocultar
+desde la estación. El manual lo avisa y queda en PENDIENTES.
+
+**PDF.** Chromium headless:
+`chrome --headless --no-sandbox --disable-gpu --no-pdf-header-footer
+--print-to-pdf=docs/EstacionTerrena_Manual.pdf docs/MANUAL.html`.
+Cada módulo empieza página.
+
+## 41. Borrar y ocultar los polígonos dibujados, y el manual en Word
+
+**Qué faltaba.** Desde §37 los polígonos del operador se guardan solos y desde
+§39 «Proponer ruta» los evita. Pero no había forma de quitarlos: un polígono
+puesto por error seguía desviando las propuestas para siempre. Se vio al hacer
+el manual (§40).
+
+**Lo nuevo en la barra:**
+
+- **Editar dibujos** (polígono con flecha) pone la herramienta de editar de
+  libmapa (`MapTool::EditFeature`) sobre la capa «dibujos»:
+  - clic para elegir un polígono;
+  - arrastrar los tiradores o el interior;
+  - doble clic en un lado para añadir un vértice;
+  - `Supr` para quitar el vértice bajo el ratón o el polígono entero.
+- **Papelera**: borra todos los dibujos, preguntando antes. Los botones del
+  diálogo son propios («Borrar» y «Cancelar») porque los estándar salían en
+  inglés sin la traducción de Qt.
+- Los botones de la barra tienen ya su ayuda en español; antes decían
+  «ZoomArea».
+
+**La ruta, protegida.** La herramienta de libmapa edita cualquier capa que se
+pueda elegir, y los puntos de la ruta se pueden elegir porque se arrastran. Con
+`Supr` se le habría podido quitar un punto, y la ruta tiene que tener 10.
+Mientras se edita, `MapaMision` pone la capa «ruta» como no seleccionable y la
+devuelve al salir (otra herramienta o volver a pulsar el botón).
+`salirDeEdicion()` lo hace en un solo sitio: la llaman medir, ampliar y
+dibujar antes de ponerse. Lo que libmapa no deja hacer (dejar un triángulo con
+dos vértices) sale en la barra de estado. Llega por la señal
+`MapaMision::avisoEdicion`, para que el resto de la estación siga sin tocar
+libmapa.
+
+**Ocultar sin borrar.** El panel de capas tiene un grupo nuevo, *Del operador*,
+con «Zonas dibujadas (N)». Desmarcado, las zonas no se ven ni cuentan para
+«Proponer ruta» (`zonasDibujadas()` ya devolvía vacío con la capa apagada). El
+número se actualiza con `dibujosCambiados`, que solo se emite si cambia la
+cuenta: repintar la ruta quita y pone entidades a cada rato y no hace falta
+rehacer el panel por eso.
+
+**Manual en Word.** `docs/Manual de usuario EstacionTerrena.docx`, para
+editarlo en Office. Se genera desde `docs/MANUAL.html`:
+
+- `herramientas/manual_docx.py` lo pasa a bloques;
+- `herramientas/manual_docx.js` arma el `.docx` con docx-js.
+
+Así no se escribe dos veces. Lleva:
+
+- portada al estilo del manual de 2024 (CID MECATRONICS);
+- índice como campo de Word (se rellena al abrir);
+- títulos con los estilos de Word (Título 1, 2 y 3);
+- 41 figuras numeradas;
+- tablas, recuadros de nota como párrafos sombreados y número de página.
+
+Un detalle de docx-js: el interlineado puesto en los valores por defecto del
+documento pierde el `lineRule`, y LibreOffice lo toma como «exacto»: las
+imágenes salían recortadas a una línea de alto. Va en el estilo Normal.
+
+El `.docx` de la raíz (2024) no se ha tocado.
+
+El manual HTML/PDF se corrigió:
+
+- barra con siete botones;
+- «Editar o borrar un polígono» y «Borrar todos»;
+- panel de capas con *Del operador*;
+- atajos (`Supr`) y problemas frecuentes.
+
+Las capturas de pantalla completa llevan pegadas la barra y el panel de capas
+nuevos (lo único que cambia en ellas), con el número de zonas que había en cada
+momento.
+
+**Comprobado.**
+
+- Test nuevo `editarYBorrarDibujos`:
+  - editando, la ruta no se puede elegir;
+  - `Supr` borra el polígono elegido;
+  - otra herramienta cierra la edición, una sola vez, y devuelve la ruta;
+  - la papelera vacía la capa y deja la ruta;
+  - repintar la ruta no avisa de cambios en los dibujos.
+- `panelDeCapas` comprueba el grupo nuevo, su número y que desmarcarlo apaga
+  las zonas.
+- Pasan las 134 pruebas.
+- En la estación:
+  - elegir, mover y borrar con `Supr` funciona;
+  - un clic en P3 con la edición puesta no lo elige y `Supr` no hace nada;
+  - la papelera pregunta;
+  - al reabrir, el polígono borrado sigue borrado.
+- El `.docx` pasa el validador de OOXML y se ve bien convertido a PDF con
+  LibreOffice (31 páginas).
+
+Después, a petición del usuario, se borró el manual de 2024 de la raíz
+(`Manual de usuario EstacionTerrena.docx`): estaba desactualizado y sus
+apartados de requisitos e instalación estaban vacíos. Queda en el historial de
+git (primer commit). El manual es ahora el de `docs/`.
