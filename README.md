@@ -54,6 +54,10 @@ arrancan ocultos; lo que se deja puesto se recuerda en `conf.ini` ([CAPAS]).
 Si el paquete no trae elevación, se usa la carpeta de `.hgt` de siempre
 (`C:/CubaAlt`).
 
+Los polígonos que dibuja el operador (botón de polígono de la barra) se guardan
+solos en `Recursos/data/dibujos.sqlitedb` y vuelven al abrir la estación; la
+ruta y la casa no van ahí, y el paquete de mapas no se toca.
+
 ## Dónde guarda sus datos
 
 `conf.ini` y las bases de datos (`Recursos/data`: drones, vuelos, rutas y

@@ -50,7 +50,10 @@ public:
     //! carpeta que lo tiene), como en los ejemplos de libmapa. El mapa hibrido
     //! y las capas fijas del paquete arrancan ocultos (se encienden desde el
     //! panel de capas). \a padre es el widget donde se incrusta.
-    MapaMision(const QString &paquete, QWidget *padre);
+    //! Con \a ficheroDibujos, lo que dibuja el operador (capa "Dibujos") se
+    //! carga de ese fichero al abrir y se guarda en el cada vez que cambia
+    //! (y al salir de la aplicacion); la ruta y la mision no se guardan ahi.
+    MapaMision(const QString &paquete, QWidget *padre, const QString &ficheroDibujos = QString());
 
     //! El widget del mapa, para meterlo en un layout o colgarle overlays.
     libmapa::MapWidget *mapa() const;
@@ -174,6 +177,7 @@ signals:
     void capasCambiadas();
 
 private:
+    void guardarDibujosEn(const QString &fichero);
     void ocultarCapasDelPaquete();
     static bool esCapaDeLaEstacion(const QString &id);
     void crearCapas();

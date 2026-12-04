@@ -758,11 +758,12 @@ QString CControladora::dirPaqueteMapa() const
 }
 
 // Crea el mapa (libmapa) sobre el paquete de datos y le da al worker de
-// alturas de donde leer la cota.
+// alturas de donde leer la cota. Los dibujos del operador se guardan en
+// Recursos/data/dibujos.sqlitedb, fuera del paquete (que no se toca).
 void CControladora::crearMapa()
 {
     const QString paquete = dirPaqueteMapa();
-    m_mapa = new MapaMision(paquete, mPrincipal);
+    m_mapa = new MapaMision(paquete, mPrincipal, Rutas::carpetaDatos() + QStringLiteral("/dibujos.sqlitedb"));
     alturaWorkerPTR->setMapa(m_mapa);
 
     LogHandler& logHandler = LogHandler::getInstance();

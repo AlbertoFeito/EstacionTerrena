@@ -193,6 +193,7 @@ private slots:
     void repintarMueveSoloElPuntoCambiado();
     void cumplidosSeOlvidan();
     void puntoConCentroYCircunferencia();
+    void dibujosSeGuardanYVuelven();
 
 private:
     QTemporaryDir m_dir;
@@ -689,6 +690,55 @@ void TestMapaMision::puntoConCentroYCircunferencia()
         QVERIFY(qAlpha(img.pixel(c + int(6 * dpr), c)) < 40);            // hueco
         QVERIFY(qAlpha(img.pixel(c + int(9 * dpr), c)) > 200);           // circunferencia
     }
+}
+
+// Lo que dibuja el operador se guarda solo en el fichero de dibujos y vuelve
+// al abrir otra vez la estacion, visible y sin que "deshacer" se lo lleve; la
+// ruta, la casa y las capas del paquete no entran en ese fichero.
+void TestMapaMision::dibujosSeGuardanYVuelven()
+{
+    const QString fichero = m_dir.path() + QStringLiteral("/dibujos.sqlitedb");
+    QFile::remove(fichero);
+    {
+        QWidget ventana;
+        auto *mision = new MapaMision(m_dir.path() + "/mapa.json", &ventana, fichero);
+        QVERIFY(mision->mapa()->featuresInLayer(QStringLiteral("dibujos")).isEmpty());
+        libmapa::MapFeature f;
+        f.layerId = QStringLiteral("dibujos");
+        f.kind = libmapa::GeometryKind::Polygon;
+        f.name = QStringLiteral("Zona prohibida");
+        f.geometry = {QGeoCoordinate(23.10, -82.40), QGeoCoordinate(23.12, -82.40),
+                      QGeoCoordinate(23.12, -82.37)};
+        QVERIFY(mision->mapa()->addFeature(f) >= 0);
+        mision->pintarRuta(rutaDePrueba(), true);
+        mision->ponerHome(kHabana);
+        // El guardado va con antirebote (medio segundo): se espera a que escriba.
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fichero), 3000);
+        QTest::qWait(700);
+        // Al salir de la aplicacion se guarda lo pendiente (aqui, a mano).
+        mision->mapa()->saveFeaturesNow();
+        // MapaMision es hija del mapa y el mapa de la ventana: se van con ella.
+    }
+    QWidget ventana;
+    auto *mision = new MapaMision(m_dir.path() + "/mapa.json", &ventana, fichero);
+    const auto dibujos = mision->mapa()->featuresInLayer(QStringLiteral("dibujos"));
+    QCOMPARE(dibujos.size(), 1);
+    QCOMPARE(dibujos.first().name, QStringLiteral("Zona prohibida"));
+    QCOMPARE(dibujos.first().kind, libmapa::GeometryKind::Polygon);
+    bool dibujosVisible = false;
+    for (const libmapa::LayerInfo &c : mision->mapa()->featureLayers())
+        if (c.id == QStringLiteral("dibujos"))
+            dibujosVisible = c.visible;
+    QVERIFY(dibujosVisible);
+    QVERIFY(mision->mapa()->featuresInLayer(QStringLiteral("ruta")).isEmpty());
+    QVERIFY(mision->mapa()->featuresInLayer(QStringLiteral("mision")).isEmpty());
+    // Las capas fijas del paquete siguen ahi, ocultas como siempre.
+    QVERIFY(!mision->capasFijas().isEmpty());
+    for (const CapaMapa &c : mision->capasFijas())
+        QVERIFY(!c.visible);
+    for (int i = 0; i < 10 && mision->mapa()->canUndo(); ++i)
+        mision->mapa()->undo();
+    QCOMPARE(mision->mapa()->featuresInLayer(QStringLiteral("dibujos")).size(), 1);
 }
 
 QTEST_MAIN(TestMapaMision)

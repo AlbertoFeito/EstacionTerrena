@@ -1641,3 +1641,45 @@ No se ha encontrado la causa: lo que se sabe y el siguiente paso están en
 `PENDIENTES.md`, «Fallos por investigar». Con la rama, 1 caída en unos 45
 arranques, frente a unas 3 de cada 66 en `main`: no lo empeora, pero tampoco
 se puede decir que lo arregle.
+
+## 37. Los polígonos del operador se guardan
+
+**Problema.** El mapa se abre con `autosaveFeatures = false` para no escribir
+en el fichero de entidades del paquete de mapas. La consecuencia era que lo que
+dibujaba el operador (una zona prohibida, un área de búsqueda) se perdía al
+cerrar la estación. Estaba aparcado en `PENDIENTES.md`.
+
+**Qué se hace.**
+- `MapaMision` recibe un tercer argumento opcional, el fichero de dibujos.
+  `CControladora` le pasa `Recursos/data/dibujos.sqlitedb`, junto a las demás
+  bases de la estación y fuera del paquete, que sigue sin tocarse.
+- Con ese fichero se llama a `setFeaturesDbFile` de libmapa. Si el fichero
+  existe, lo carga; desde entonces cada alta, edición o borrado se guarda solo,
+  medio segundo después del último cambio. Al salir (`aboutToQuit`) se llama a
+  `saveFeaturesNow`, para no perder lo que el antirebote aún no había escrito.
+- Solo se guardan las capas del usuario. Las capas fijas del paquete ya las
+  excluía libmapa, y la ruta y la misión ya estaban marcadas como transitorias
+  (`setFeatureLayerTransient`). Así, enseñar una ruta en el mapa no la copia
+  en el fichero de dibujos.
+- **El orden importa.** Cargar el fichero reemplaza todo el contenido del mapa:
+  libmapa vuelve a poner sola las capas del paquete, pero no las de la
+  estación. Por eso se carga antes de `ocultarCapasDelPaquete` y
+  `crearCapas`. Además, `ocultarCapasDelPaquete` ya no oculta la capa de
+  dibujos que acaba de venir del fichero.
+- Tras cargar se vacía el historial de deshacer: un «deshacer» no debe quitar
+  los dibujos de la sesión anterior.
+
+**Cómo se ha comprobado.**
+- Test nuevo `dibujosSeGuardanYVuelven` en `test_mapamision`. Dibuja un
+  polígono, pinta la ruta y la casa, espera al guardado y abre otro
+  `MapaMision` con el mismo fichero. Comprueba cuatro cosas:
+  - el polígono vuelve con su nombre, y su capa está visible;
+  - la ruta y la misión llegan vacías;
+  - las capas fijas siguen ocultas;
+  - deshacer no se lleva el polígono.
+- Suman 124 tests, y todos pasan.
+- En la estación, en Xvfb:
+  - se dibujó un polígono con la herramienta de la barra, se cerró con
+    Menú → Cerrar y, al volver a abrir, el polígono seguía ahí;
+  - con «Ver en el mapa» la ruta se pintó, y el fichero siguió con una sola
+    entidad y dos capas (`General` y `Dibujos`).

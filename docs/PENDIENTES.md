@@ -50,11 +50,6 @@ hacer una, se borra de aquí y se cuenta en `BITACORA.md`.
   Siguiente paso: compilar también libmapa con AddressSanitizer, o probar
   ThreadSanitizer. Antes, saber si pasa en el PC (Qt 6.11, Windows).
 
-## Mapa
-
-- **Guardar los polígonos del operador**: con `autosaveFeatures = false` no se
-  guardan; se puede hacer a mano con `saveFeaturesTo` / `loadFeaturesFrom`.
-
 ## Rutas
 
 - En **Repetir misión** el dron vuelve de P10 a P1 y empieza otra vez: la

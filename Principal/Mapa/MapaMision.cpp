@@ -2,6 +2,7 @@
 
 #include <libmapa/MapWidget.h>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QFont>
@@ -48,8 +49,9 @@ const double kRadioSimboloPx = 9.0;
 // autoguardado), deja solo las capas base, prepara las capas propias y engancha
 // las senales de libmapa a las de la estacion. Si el paquete no trae elevacion
 // se prueba la carpeta de .hgt de siempre (C:/CubaAlt), para no perder la cota
-// del terreno que usan la ruta y el perfil.
-MapaMision::MapaMision(const QString &paquete, QWidget *padre)
+// del terreno que usan la ruta y el perfil. Con \a ficheroDibujos se cargan
+// (y se guardan solos) los dibujos del operador: ver guardarDibujosEn.
+MapaMision::MapaMision(const QString &paquete, QWidget *padre, const QString &ficheroDibujos)
     : QObject(nullptr)
 {
     MapConfig cfg;
@@ -72,6 +74,10 @@ MapaMision::MapaMision(const QString &paquete, QWidget *padre)
         }
     }
 
+    // Antes de ocultar y crear las capas: cargar el fichero reemplaza todo el
+    // contenido del mapa (libmapa vuelve a poner solas las capas del paquete).
+    if (!ficheroDibujos.isEmpty())
+        guardarDibujosEn(ficheroDibujos);
     ocultarCapasDelPaquete();
     crearCapas();
     ponerCapaBase(CapaBase::Satelital);
@@ -156,14 +162,30 @@ QStringList MapaMision::avisos() const
 
 // Al abrir, solo la capa base: el mapa hibrido (las teselas vectoriales que el
 // paquete pone encima) y las capas fijas (aguas, corredores...) quedan cargados
-// pero ocultos, y el operador los enciende en el panel de capas. Como no se
-// carga ninguna base de entidades, las capas que hay al abrir son del paquete.
+// pero ocultos, y el operador los enciende en el panel de capas. Las capas que
+// hay al abrir son del paquete, salvo la de dibujos si vino del fichero del
+// operador: esa se deja como se guardo.
 void MapaMision::ocultarCapasDelPaquete()
 {
     if (m_mapa->hasVectorOverlay())
         m_mapa->setVectorOverlayVisible(false);
     for (const LayerInfo &capa : m_mapa->featureLayers())
-        m_mapa->setFeatureLayerVisible(capa.id, false);
+        if (capa.id != kCapaDibujos)
+            m_mapa->setFeatureLayerVisible(capa.id, false);
+}
+
+// Carga los dibujos del operador de \a fichero (si existe) y deja encendido
+// el guardado automatico en el: libmapa vuelca las entidades al medio segundo
+// de cada cambio. Solo entran las capas del usuario: las del paquete y las de
+// ruta y mision (transitorias) se excluyen. Se vacia el historial de deshacer
+// para que "deshacer" no se lleve la carga, y al salir de la aplicacion se
+// guarda lo que el antirebote aun no hubiera escrito.
+void MapaMision::guardarDibujosEn(const QString &fichero)
+{
+    m_mapa->setFeaturesDbFile(fichero);
+    m_mapa->clearUndoHistory();
+    connect(qApp, &QCoreApplication::aboutToQuit, m_mapa, &MapWidget::saveFeaturesNow,
+            Qt::UniqueConnection);
 }
 
 // Las capas que crea la estacion (no vienen del mapa.json).
