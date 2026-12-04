@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de usuario — EstacionTerrena</title>
+<style>
+  :root {
+    --tinta: #1c2430; --suave: #5a6675; --linea: #d8dee6; --fondo: #ffffff;
+    --acento: #1f6feb; --ok: #2e8b57; --ambar: #c27c0e; --rojo: #c0392b; --caja: #f4f7fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta);
+         font: 15px/1.55 "Segoe UI", "DejaVu Sans", Arial, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  h2 { font-size: 23px; margin: 48px 0 10px; padding-bottom: 6px; border-bottom: 3px solid var(--acento); }
+  h3 { font-size: 18px; margin: 28px 0 6px; }
+  h4 { font-size: 15px; margin: 18px 0 4px; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; }
+  p, li { max-width: 78ch; }
+  a { color: var(--acento); }
+  code, kbd { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 13px; }
+  kbd { border: 1px solid #b9c2cc; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fafbfc; }
+  .sub { color: var(--suave); margin: 0 0 24px; }
+  .portada { border-left: 6px solid var(--acento); padding: 6px 0 6px 18px; margin-bottom: 26px; }
+  figure { margin: 14px 0 20px; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--linea); border-radius: 6px; display: block; }
+  figure.peq img { max-width: 420px; }
+  figure.med img { max-width: 640px; }
+  figcaption { color: var(--suave); font-size: 13px; margin-top: 6px; }
+  .fila { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .fila figure { flex: 0 1 auto; }
+  .menus figure { width: 300px; margin: 6px 0; }
+  .menus figure img { width: 300px; }
+  table { border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+  th, td { border: 1px solid var(--linea); padding: 5px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--caja); }
+  .nota, .aviso, .truco { padding: 10px 14px; border-radius: 6px; margin: 12px 0 16px; max-width: 80ch; }
+  .nota  { background: #eef5ff; border-left: 4px solid var(--acento); }
+  .aviso { background: #fff4e5; border-left: 4px solid var(--ambar); }
+  .truco { background: #eaf7ef; border-left: 4px solid var(--ok); }
+  ol.pasos > li { margin-bottom: 6px; }
+  .indice { columns: 2; column-gap: 32px; background: var(--caja); padding: 14px 18px 14px 36px; border-radius: 8px; }
+  .indice li { break-inside: avoid; }
+  .num { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: #f59e0b; color: #111;
+         font-weight: 700; text-align: center; line-height: 22px; font-size: 13px; margin-right: 4px; }
+  .verde { color: var(--ok); font-weight: 600; } .ambar { color: var(--ambar); font-weight: 600; }
+  .rojo { color: var(--rojo); font-weight: 600; } .gris { color: #777; font-weight: 600; }
+  @media print {
+    body { font-size: 12.5px; }
+    main { max-width: none; padding: 0 6mm; }
+    h2 { break-before: page; margin-top: 0; }
+    h2.sin-salto { break-before: auto; }
+    figure, table, .nota, .aviso, .truco { break-inside: avoid; }
+    h3, h4 { break-after: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+  @page { size: A4; margin: 14mm 12mm; }
+</style>
+</head>
+<body>
+<main>
+
+<div class="portada">
+  <h1>EstacionTerrena — Manual de usuario</h1>
+  <p class="sub">Estación de control terrestre (ECT v1.2) para drones de ala fija y cuadrópteros.
+  Organizado por módulos y, dentro de cada uno, por acciones. Las imágenes son de la propia
+  estación conectada al simulador (<code>simulador_dron</code>), sobre la costa de La Habana.</p>
+</div>
+
+<ol class="indice">
+  <li><a href="#inicio">Primeros pasos y vista general</a></li>
+  <li><a href="#enlace">Enlace con el dron</a></li>
+  <li><a href="#vuelo">Instrumentos y panel de vuelo</a></li>
+  <li><a href="#mapa">Mapa, capas y herramientas</a></li>
+  <li><a href="#rutas">Rutas: crear, revisar y enviar</a></li>
+  <li><a href="#proponer">Proponer ruta</a></li>
+  <li><a href="#mandos">Mandos: régimen, misión y casa</a></li>
+  <li><a href="#ganancias">Ganancias del autopiloto</a></li>
+  <li><a href="#drones">Drones</a></li>
+  <li><a href="#grabar">Grabar y reproducir vuelos (Objetivo)</a></li>
+  <li><a href="#logger">Logger y tema</a></li>
+  <li><a href="#mision">Ejemplo completo: una misión con el simulador</a></li>
+  <li><a href="#atajos">Atajos de teclado</a></li>
+  <li><a href="#problemas">Problemas frecuentes</a></li>
+</ol>
+
+<!-- ===================================================================== -->
+<h2 id="inicio" class="sin-salto">1. Primeros pasos y vista general</h2>
+
+<h3>Arrancar la estación</h3>
+<p>Al abrirse, la estación carga el <b>paquete de mapas</b> (la carpeta con <code>mapa.json</code> y
+sus <code>.sqlitedb</code>). Lo busca, por este orden:</p>
+<ol>
+  <li>en el primer argumento del programa: <code>EstacionTerrena.exe D:/QtPro/Recursos/mapa.json</code>;</li>
+  <li>en <code>conf.ini</code>, sección <code>[MAPA]</code>, clave <code>paquete=</code>;</li>
+  <li>en <code>../Recursos</code> respecto a la carpeta de trabajo.</li>
+</ol>
+<p>La configuración (<code>conf.ini</code>) y los datos (<code>Recursos/data</code>: drones, vuelos
+grabados, rutas y polígonos dibujados) se guardan solos. Al arrancar, el <a href="#logger">Logger</a>
+dice qué carpetas usa («Configuración: …», «Datos: …»).</p>
+
+<h3>La pantalla principal</h3>
+<figure>
+  <img src="manual/00_general.jpg" alt="Vista general de la estación conectada">
+  <figcaption>La estación conectada al simulador, con una ruta cargada y dos zonas a evitar dibujadas.</figcaption>
+</figure>
+<table>
+  <tr><th>#</th><th>Parte</th><th>Para qué sirve</th><th>Sección</th></tr>
+  <tr><td><span class="num">1</span></td><td>Menús</td><td>Cerrar, capas, tema, ventanas del dron, rutas, logger.</td><td><a href="#atajos">13</a></td></tr>
+  <tr><td><span class="num">2</span></td><td>Barra de herramientas</td><td>Medir, ampliar por recuadro, acercar, alejar, dibujar polígono.</td><td><a href="#herramientas">4</a></td></tr>
+  <tr><td><span class="num">3</span></td><td>Instrumentos</td><td>Horizonte artificial, velocidad, altura, rumbo.</td><td><a href="#vuelo">3</a></td></tr>
+  <tr><td><span class="num">4</span></td><td>Pestañas</td><td>Enlace, Drones, Mandos, Ganancias, Objetivo.</td><td>2, 7–10</td></tr>
+  <tr><td><span class="num">5</span></td><td>Panel de vuelo</td><td>Régimen, misión, punto, distancia, rumbo y satélites en grande.</td><td><a href="#vuelo">3</a></td></tr>
+  <tr><td><span class="num">6</span></td><td>Mapa</td><td>Dron, casa («H»), ruta, zonas dibujadas, líneas de rumbo.</td><td><a href="#mapa">4</a></td></tr>
+  <tr><td><span class="num">7</span></td><td>Panel de capas</td><td>Elegir la capa base y mostrar u ocultar capas del paquete.</td><td><a href="#capas">4</a></td></tr>
+  <tr><td><span class="num">8</span></td><td>Panel de rutas</td><td>Crear, revisar, proponer y enviar la ruta de 10 puntos.</td><td><a href="#rutas">5</a></td></tr>
+  <tr><td><span class="num">9</span></td><td>Barra de estado</td><td>Estado del enlace, tiempo conectado, posición y cota bajo el ratón.</td><td><a href="#estado-enlace">2</a></td></tr>
+</table>
+<p>El panel de capas y el de rutas flotan sobre el mapa; se cierran con su <b>×</b> y se vuelven a
+abrir desde el menú (<kbd>Ctrl</kbd>+<kbd>L</kbd> y <kbd>Ctrl</kbd>+<kbd>R</kbd>). La estación
+recuerda cuáles dejaste abiertos.</p>
+
+<h3>Los menús</h3>
+<div class="fila menus">
+  <figure><img src="manual/m_Menu.png" alt="Menú Menu"><figcaption><b>Menu → Cerrar</b> (<kbd>Ctrl</kbd>+<kbd>Q</kbd>).</figcaption></figure>
+  <figure><img src="manual/m_Capas.png" alt="Menú Capas"><figcaption><b>Capas</b>: capa base y panel de capas.</figcaption></figure>
+  <figure><img src="manual/m_Tema.png" alt="Menú Tema"><figcaption><b>Tema</b>: claro u oscuro.</figcaption></figure>
+  <figure><img src="manual/m_Estado.png" alt="Menú Estado_Drone"><figcaption><b>Estado_Drone</b>: panel de vuelo, detalle técnico y gráficas.</figcaption></figure>
+  <figure><img src="manual/m_Rutas2.png" alt="Menú Rutas"><figcaption><b>Rutas</b>: panel de rutas, gestor de drones y qué ruta se ve.</figcaption></figure>
+  <figure><img src="manual/m_Logger.png" alt="Menú Logger"><figcaption><b>Logger</b>: el registro de la aplicación.</figcaption></figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2 id="enlace">2. Enlace con el dron</h2>
+<p>El enlace es el canal por el que llega la telemetría y salen los mandos y el plan. El protocolo
+es siempre el mismo; solo cambia el medio.</p>
+
+<div class="fila">
+  <figure class="peq"><img src="manual/03_enlace_desconectado.png" alt="Pestaña Enlace"><figcaption>Pestaña <b>Enlace</b>, sin conectar.</figcaption></figure>
+  <div style="flex:1; min-width:280px">
+    <h3>Acción: conectar</h3>
+    <ol class="pasos">
+      <li>En <b>Dron</b>, elige el dron que vas a volar (el registrado en la pestaña <a href="#drones">Drones</a>). Es al que se apuntan los vuelos grabados.</li>
+      <li>En <b>Enlace</b>, elige el medio:
+        <ul>
+          <li><b>Serie</b>: el puerto COM, a 115200 8N1.</li>
+          <li><b>TCP</b>: la estación se conecta a <code>host:puerto</code> (por defecto <code>127.0.0.1:5760</code>, el del simulador o un puente de radio).</li>
+          <li><b>UDP</b>: escucha en un puerto (14551) y manda a <code>host:puerto</code> (14550). Con el host vacío contesta a quien le mande telemetría.</li>
+        </ul></li>
+      <li>Pulsa <b>Conectar</b>. El botón pasa a verde y dice <b>Desconectar</b>; los campos se bloquean mientras dura el enlace.</li>
+    </ol>
+    <p>Lo elegido se guarda en <code>conf.ini</code> (<code>[ENLACE]</code>) para la próxima vez.</p>
+    <h3>Acción: desconectar</h3>
+    <p>Pulsa <b>Desconectar</b>. La barra de estado pasa a «Sin enlace» y muestra
+    «Última conexión» con lo que duró.</p>
+  </div>
+</div>
+
+<h3 id="estado-enlace">Estado del enlace (barra de estado)</h3>
+<figure><img src="manual/07_barra_estado.png" alt="Barra de estado conectada"><figcaption>Conectado por TCP: 10 tramas por segundo, la última hace 0,0 s; 13 s de conexión; a la derecha, posición y cota del terreno bajo el ratón.</figcaption></figure>
+<table>
+  <tr><th>Color</th><th>Qué pasa</th></tr>
+  <tr><td class="gris">Gris «Sin enlace»</td><td>No hay enlace abierto.</td></tr>
+  <tr><td class="verde">Verde</td><td>Llegan datos: medio, tramas por segundo y hace cuánto llegó la última.</td></tr>
+  <tr><td class="ambar">Ámbar</td><td>Conectado esperando la primera trama, o más de 1 s sin datos.</td></tr>
+  <tr><td class="rojo">Rojo «SIN DATOS hace 5 s»</td><td>Más de 3 s sin datos: pitido (y otro cada 5 s), aviso en el panel de vuelo y nota en el log.</td></tr>
+</table>
+<p>La casilla <b>Grabar el vuelo</b>, debajo de Conectar, se explica en <a href="#grabar">Grabar y reproducir vuelos</a>.</p>
+
+<!-- ===================================================================== -->
+<h2 id="vuelo">3. Instrumentos y panel de vuelo</h2>
+
+<div class="fila">
+  <figure class="peq"><img src="manual/05_horizonte.png" alt="Instrumentos"><figcaption>Instrumentos de vuelo.</figcaption></figure>
+  <div style="flex:1; min-width:280px">
+    <h3>Instrumentos</h3>
+    <ul>
+      <li><b>Horizonte artificial</b>: cielo azul y tierra marrón; se inclina con el <b>banqueo</b> (BAN) y sube o baja con el <b>cabeceo</b> (CAB), ambos en grados arriba.</li>
+      <li><b>V</b> (izquierda): velocidad en km/h, con el valor actual en la caja.</li>
+      <li><b>H</b> (derecha): altura en metros.</li>
+      <li><b>Rumbo</b> (abajo): el arco con el rumbo actual en la caja (aquí 070°).</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Panel de vuelo</h3>
+<figure><img src="manual/06_panel_vuelo.png" alt="Panel de vuelo"><figcaption>Panel de vuelo sobre el mapa.</figcaption></figure>
+<table>
+  <tr><th>Campo</th><th>Qué muestra</th></tr>
+  <tr><td>Régimen</td><td><span class="rojo">Manual</span>, <span class="ambar">Estabilizado</span> o <span class="verde">Automático</span> (los colores del avión).</td></tr>
+  <tr><td>Misión</td><td>Puntos, Circular, Repetir misión o RTL.</td></tr>
+  <tr><td>Punto</td><td>Punto al que va («P5 / 10»); con la ruta cumplida, «✓ 10/10».</td></tr>
+  <tr><td>Distancia</td><td>Distancia hasta ese punto.</td></tr>
+  <tr><td>Rumbo → deseado</td><td>Rumbo actual y el que pide el autopiloto.</td></tr>
+  <tr><td>Satélites</td><td>Satélites del GPS: <span class="rojo">rojo</span> por debajo de 6, <span class="ambar">ámbar</span> por debajo de 8.</td></tr>
+</table>
+<p>Debajo va la posición del dron. Sin enlace dice «Sin datos del dron».</p>
+<figure><img src="manual/30_panel_cumplida.png" alt="Ruta cumplida"><figcaption>Ruta cumplida: «✓ 10/10».</figcaption></figure>
+
+<h3>Acción: ver el detalle técnico</h3>
+<p>Pulsa <b>Detalle ▾</b> en el panel (o <i>Estado_Drone → Detalle técnico</i>). El panel se amplía con las
+<b>ganancias P / I</b> de cada lazo, los <b>actuadores</b> (estabilizadores, alerones, motor, rumbo) y
+<b>otros</b> (rumbo de la IMU y convergencias). <b>Detalle ▴</b> lo recoge.</p>
+<figure><img src="manual/08_detalle_panel.png" alt="Detalle técnico"><figcaption>Panel de vuelo con el detalle técnico abierto.</figcaption></figure>
+
+<h3>Acción: ver las gráficas en vivo</h3>
+<p><i>Estado_Drone → Gráficas</i> cambia el panel de vuelo por las gráficas de banqueo, cabeceo,
+motor, velocidad y altura. La leyenda dice el rango real de cada una en la ventana de tiempo.
+<i>Estado_Drone → Datos de vuelo</i> vuelve al panel.</p>
+<figure><img src="manual/11_graficas.png" alt="Gráficas en vivo"><figcaption>Gráficas en vivo: a los 100 s el dron recibe la ruta, gira (banqueo hasta 30°), acelera y sube de 120 a 350 m.</figcaption></figure>
+
+<h3>Qué se ve del dron en el mapa</h3>
+<ul>
+  <li>El icono del dron con su velocidad (V) y altura (H).</li>
+  <li>El <b>rumbo deseado</b> (verde) y, en automático, el <b>rumbo actual</b> (azul): vectores de 150 px.</li>
+  <li>Una <b>línea morada</b> hasta el punto al que se dirige, con su rumbo y distancia.</li>
+  <li>La <b>casa</b>, una «H» verde. La fija la primera posición que llega, o la que se mande en <a href="#mandos">Mandos</a>.</li>
+  <li>Los <b>puntos cumplidos</b>, en verde.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="mapa">4. Mapa, capas y herramientas</h2>
+
+<h3>Acción: moverse por el mapa</h3>
+<ul>
+  <li><b>Arrastrar</b> con el botón izquierdo mueve el mapa; la <b>rueda</b> acerca y aleja.</li>
+  <li>Con el mapa activo: las <b>flechas</b> lo mueven (con <kbd>Mayús</kbd>, más); <kbd>+</kbd> y <kbd>-</kbd> (o <kbd>RePág</kbd>/<kbd>AvPág</kbd>) cambian el zoom.</li>
+  <li><kbd>Esc</kbd> cancela lo que esté a medias (un trazado, una medida) o quita la selección.</li>
+  <li>La barra de estado, a la derecha, da la <b>latitud, longitud y cota del terreno</b> bajo el ratón.</li>
+</ul>
+
+<h3 id="capas">Acción: cambiar la capa base y las capas</h3>
+<div class="fila">
+  <figure class="peq"><img src="manual/12_capas.png" alt="Panel de capas"><figcaption>Panel de capas (<kbd>Ctrl</kbd>+<kbd>L</kbd>).</figcaption></figure>
+  <div style="flex:1; min-width:280px">
+    <ul>
+      <li><b>Menú Capas</b>: la capa base (Satelital <kbd>Ctrl</kbd>+<kbd>S</kbd>, Open Street Map <kbd>Ctrl</kbd>+<kbd>O</kbd>…). Las capas son las que trae el <code>mapa.json</code> del paquete.</li>
+      <li><b>Panel de capas</b> (<i>Capas → Panel de capas</i>): flota a la derecha. Marca o desmarca para mostrar u ocultar la capa base, el mapa híbrido (calles y nombres encima, con sus grupos) y las capas fijas del paquete.</li>
+      <li>El híbrido y las capas fijas arrancan ocultos; lo que dejes puesto se recuerda en <code>conf.ini</code>.</li>
+      <li>Si el paquete no trae elevación, se usa la carpeta de <code>.hgt</code> (<code>C:/CubaAlt</code>).</li>
+    </ul>
+  </div>
+</div>
+
+<h3 id="herramientas">La barra de herramientas</h3>
+<figure><img src="manual/02_barra_herramientas.png" alt="Barra de herramientas"><figcaption>De izquierda a derecha: medir, ampliar por recuadro, acercar, alejar y dibujar polígono.</figcaption></figure>
+
+<h4>Medir una distancia</h4>
+<ol class="pasos">
+  <li>Pulsa la <b>regla</b> (queda marcada).</li>
+  <li>Clic en el punto de origen y clic en el de destino.</li>
+  <li>La flecha roja queda en el mapa y la barra de estado, a la izquierda, da el <b>azimut</b> y la <b>distancia</b>.</li>
+  <li>Vuelve a pulsar la regla para dejar de medir.</li>
+</ol>
+<figure><img src="manual/20_medir.jpg" alt="Medir"><figcaption>Medida sobre la bahía.</figcaption></figure>
+<figure><img src="manual/20_medir_barra.png" alt="Resultado de la medida"><figcaption>Resultado en la barra de estado: azimut 96,1°, 4147,5 m.</figcaption></figure>
+
+<h4>Ampliar por recuadro, acercar y alejar</h4>
+<ul>
+  <li><b>Lupa con recuadro</b>: púlsala y arrastra un rectángulo sobre la zona que quieres ver; el mapa la ajusta a la ventana y la herramienta se desactiva sola.</li>
+  <li><b>Lupa +</b> / <b>lupa −</b>: un nivel más o menos de zoom.</li>
+</ul>
+
+<h4 id="poligono">Dibujar un polígono (zona a evitar)</h4>
+<ol class="pasos">
+  <li>Pulsa el <b>pentágono</b>.</li>
+  <li>Clic en cada vértice. <kbd>Supr</kbd> o <kbd>Retroceso</kbd> quitan el último; <kbd>Esc</kbd> cancela.</li>
+  <li><b>Doble clic</b> o <kbd>Intro</kbd> cierra el polígono.</li>
+</ol>
+<figure><img src="manual/21_poligono.png" alt="Dibujar polígono"><figcaption>Izquierda: trazando (línea discontinua y vértices). Derecha: cerrado.</figcaption></figure>
+<p>Los polígonos se guardan solos en <code>Recursos/data/dibujos.sqlitedb</code> y vuelven al abrir la
+estación. <b>Proponer ruta</b> los toma como <b>zonas a evitar</b> (ver <a href="#proponer">sección 6</a>).</p>
+<div class="aviso"><b>Ojo:</b> de momento la estación no tiene forma de borrar ni de ocultar un polígono
+ya dibujado (no hay herramienta de edición y la capa «Dibujos» no sale en el panel de capas). Dibuja
+solo las zonas que de verdad quieras evitar. Está apuntado en las tareas pendientes.</div>
+
+<!-- ===================================================================== -->
+<h2 id="rutas">5. Rutas: crear, revisar y enviar</h2>
+<p>Una ruta son siempre <b>10 puntos</b> (P1…P10) que el dron recorre en orden; así lo pide el
+autopiloto. Cada punto lleva posición, altura sobre el mar, velocidad (m/s) y modo. El panel se
+abre con <i>Rutas → Panel de rutas</i> (<kbd>Ctrl</kbd>+<kbd>R</kbd>) y flota abajo, sobre el mapa.</p>
+
+<figure><img src="manual/10_ruta_en_mapa.jpg" alt="Panel de rutas y ruta en el mapa"><figcaption>Ruta «prueba» en el mapa y en el panel. Tres puntos (P5–P7) en rojo: la revisión ha encontrado errores.</figcaption></figure>
+
+<h3>Partes del panel</h3>
+<ul>
+  <li><b>Ruta</b>: qué ruta guardada se está editando, con su dron (velocidad máxima y autonomía).</li>
+  <li><b>Nueva</b>, <b>Guardar</b>, <b>Restablecer</b> y <b>Eliminar</b> (abajo).</li>
+  <li><b>Sobre el terreno</b>: la altura mínima sobre el terreno con la que se generan los puntos (50 m si no se cambia).</li>
+  <li><b>Tabla</b>: un punto por fila. <i>Alt.</i> es la altura sobre el mar (la que se manda al dron) y <i>S/terr.</i> la que queda sobre el terreno de debajo; si editas una, cambia la otra.</li>
+  <li><b>Resumen</b>: distancia, tiempo, autonomía que queda y el estado: <span class="verde">Válida</span>, con avisos o <span class="rojo">No válida: N errores</span>.</li>
+  <li><b>Acciones</b>: Ver en el mapa / Quitar del mapa, Ampliar perfil, Análisis, Proponer ruta…, Guía y Enviar al dron.</li>
+</ul>
+
+<h3>Acción: crear una ruta nueva</h3>
+<ol class="pasos">
+  <li>Pulsa <b>Nueva</b>. Elige el tipo de dron (sus límites se usan para revisar la ruta), escribe el nombre y pulsa <b>Crear Ruta</b>.</li>
+  <li>Haz <b>clic derecho en el mapa</b> donde quieras P1. Los diez puntos se generan hacia el este, cada uno a la altura <i>Sobre el terreno</i> como mínimo en toda la ruta.</li>
+  <li>Pulsa <b>Ver en el mapa</b> si no se ve.</li>
+</ol>
+<div class="fila">
+  <figure class="med"><img src="manual/50_nueva.png" alt="Crear nueva ruta"><figcaption>Diálogo <b>Nueva</b>: tipo de dron y nombre.</figcaption></figure>
+</div>
+<figure><img src="manual/52_clic_derecho.jpg" alt="Ruta generada"><figcaption>Ruta «costa» generada con un clic derecho: diez puntos a 300 m, todos válidos.</figcaption></figure>
+<div class="nota">Si en parte de la ruta no hay datos de elevación, la estación avisa: ahí la altura se
+cuenta desde el nivel del mar y la columna <i>S/terr.</i> y el perfil no la pueden comprobar.</div>
+
+<h3>Acción: editar la ruta</h3>
+<ul>
+  <li><b>Arrastra</b> un punto en el mapa: conserva su altura sobre el terreno.</li>
+  <li>O cambia los valores en la <b>tabla</b> (doble clic en la celda).</li>
+  <li><b>Doble clic en una fila</b> centra el mapa en ese punto.</li>
+  <li><b>Restablecer</b> rehace los diez puntos desde el P1 actual; <b>Guardar</b> la guarda; <b>Eliminar</b> la borra.</li>
+  <li>En el menú <i>Rutas → Mostrar ruta</i> se elige qué ruta guardada se ve, o <i>Ocultar ruta</i>.</li>
+</ul>
+
+<h3>Acción: revisar la ruta</h3>
+<p>La ruta se revisa sola mientras la editas: alturas mínima y máxima del dron, terreno entre puntos,
+distancias entre puntos, autonomía…</p>
+<ul>
+  <li>Cada fila lleva un <b>icono</b> (✓ verde, aviso o ✕ rojo) y su color.</li>
+  <li>Con el <b>ratón encima</b> de una fila o de un punto, sale el problema y cómo arreglarlo:</li>
+</ul>
+<figure class="med"><img src="manual/13_aviso_error.png" alt="Detalle de un error"><figcaption>P5 va a 48 m sobre el terreno y el tramo P5→P6 atraviesa una loma: la explicación dice a cuánto subirlos.</figcaption></figure>
+
+<h4>Análisis</h4>
+<p><b>Análisis</b> abre el informe completo: distancia, tiempo, alturas, la lista «Qué revisar» con cada
+error y aviso (los nombres de punto son enlaces que llevan a él) y los tramos. No es modal: se rehace
+mientras corriges. <b>Exportar…</b> lo guarda.</p>
+<figure class="med"><img src="manual/14_analisis.png" alt="Análisis de la ruta"><figcaption>Análisis de la ruta «prueba»: 5 errores.</figcaption></figure>
+
+<h4>Ampliar perfil</h4>
+<p>Muestra el perfil de altura: el terreno (marrón), la ruta (naranja) y, con aspas rojas, el terreno
+a menos de 10 m de la ruta.</p>
+<figure><img src="manual/15_perfil.png" alt="Perfil de altura"><figcaption>Perfil: la ruta a 350 m atraviesa una loma de casi 700 m entre P5 y P7.</figcaption></figure>
+
+<h4>Guía</h4>
+<p><b>Guía</b> explica cómo se crea una ruta correcta y cuánto puede medir.</p>
+<figure class="med"><img src="manual/16_guia.png" alt="Guía"><figcaption>La guía para establecer una ruta correcta.</figcaption></figure>
+
+<div class="nota"><b>Cuánto puede medir una ruta.</b> Son 10 puntos, así que 9 tramos, y cada tramo
+tiene que medir entre la distancia mínima y la máxima entre puntos del dron («Dist. mín/máx entre
+waypoints» en sus datos). Con «Ala Fija Standard» (500 m) la ruta mide como mucho 9 × 500 = 4.500 m:
+si P10 está más lejos de P1, no cabe ni en recta. Para ir más lejos, acerca P10 o, si el dron real
+lo admite, sube su distancia máxima.</div>
+
+<h3 id="enviar">Acción: enviar la ruta al dron</h3>
+<ol class="pasos">
+  <li>Con el enlace abierto, pulsa <b>Enviar al dron</b> (sin enlace dice «Enviar al dron (sin enlace)» y está apagado).</li>
+  <li>La estación comprueba que la ruta cabe en la trama del plan: 10 puntos, modo de 0 a 4 y números válidos. Si no, no envía nada y dice por qué («Plan no enviado: …»).</li>
+  <li>Una ventana resume lo enviado: puntos, distancia, tiempo y estado.</li>
+  <li>Cuando el dron confirma el plan, la barra de estado dice <span class="verde">«✓ El dron ha confirmado el plan»</span>. Sin respuesta en 3 s, aviso; si lo rechaza, se reenvía hasta 3 veces.</li>
+</ol>
+<figure class="med"><img src="manual/19_confirmar_envio.png" alt="Ruta enviada"><figcaption>Resumen del envío.</figcaption></figure>
+<div class="aviso">Con la ruta en el dron, este <b>no la sigue hasta que esté en automático</b>: en
+<a href="#mandos">Mandos</a>, <b>Automático</b> + <b>Puntos</b> y <b>Enviar mandos</b>.</div>
+
+<!-- ===================================================================== -->
+<h2 id="proponer">6. Proponer ruta</h2>
+<p>Cuando la recta entre P1 y P10 choca con el terreno o pasa por una zona dibujada, <b>Proponer ruta…</b>
+busca rutas alternativas por el terreno. P1 y P10 no se mueven: coloca antes donde quieras empezar y acabar.</p>
+
+<h3>Acción: pedir y usar una propuesta</h3>
+<ol class="pasos">
+  <li>Pulsa <b>Proponer ruta…</b>.</li>
+  <li>Ajusta cuánto puede apartarse de la recta (de 100 a 5000 m a cada lado; el pasillo se ve sombreado en el mapa) y pulsa <b>Calcular</b>.</li>
+  <li>Salen tres rutas, <b>Segura</b>, <b>Equilibrada</b> y <b>Rápida</b>, más la <b>Recta</b> para comparar: distancia, tiempo, altura máxima, cuánto sube en total, el margen mínimo sobre el terreno y el estado.</li>
+  <li>Al elegir una fila se ve en el mapa (cian) y en el perfil de abajo; la trayectoria probable del dron va discontinua.</li>
+  <li>Pulsa <b>Usar esta ruta</b>. Los diez puntos de la ruta pasan a ser los de la propuesta.</li>
+</ol>
+<figure><img src="manual/17_propuestas.png" alt="Ventana de propuestas"><figcaption>Propuestas para la ruta «prueba»: las tres rodean la loma y los 2 polígonos dibujados; la recta sube hasta 738 m.</figcaption></figure>
+<figure><img src="manual/18_ruta_propuesta.jpg" alt="Ruta propuesta en el mapa"><figcaption>La ruta equilibrada ya en el panel: rodea la zona dibujada y la revisión la da por <span class="verde">Válida</span>.</figcaption></figure>
+<ul>
+  <li>Los <b>polígonos dibujados</b> son zonas a evitar: las propuestas los rodean si caben en el pasillo; si no, la ventana lo avisa.</li>
+  <li>Cada propuesta se comprueba <b>tal como la recibe el dron</b>: las posiciones van truncadas a metros enteros en la trama, así que se revisa esa ruta y no la dibujada.</li>
+  <li>Si P10 está cerca del máximo que puede medir la ruta, queda poco sitio a los lados y las propuestas se parecen a la recta.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="mandos">7. Mandos: régimen, misión y casa</h2>
+<div class="fila">
+  <figure class="peq"><img src="manual/09_tab_Mandos.png" alt="Pestaña Mandos"><figcaption>Pestaña <b>Mandos</b>.</figcaption></figure>
+  <div style="flex:1; min-width:280px">
+    <p>Arriba, <b>«Dron: Automático · Puntos»</b> es lo que dice la telemetría: en qué está el dron de
+    verdad. Sale en <span class="ambar">ámbar</span> si no coincide con lo elegido abajo: el dron sigue
+    en lo suyo hasta que pulses <b>Enviar mandos</b>. Al conectar, la pestaña toma lo que diga el dron.</p>
+    <h3>Acción: cambiar régimen y misión</h3>
+    <ol class="pasos">
+      <li><b>Régimen</b>: Manual, Estabilizado o Automático (el botón elegido se enciende).</li>
+      <li><b>Misión</b> (en automático): <b>Puntos</b> recorre la ruta una vez; <b>Circular</b> da vueltas sobre el punto al que iba; <b>Repetir misión</b> recorre la ruta una y otra vez; <b>RTL</b> vuelve a casa a V.RTH y da vueltas sobre ella.</li>
+      <li>Pulsa <b>Enviar mandos</b>. Cuando el dron confirma: «✓ El dron ha confirmado los mandos».</li>
+    </ol>
+  </div>
+</div>
+<h3>Navegación</h3>
+<ul>
+  <li><b>Radio punto</b>: radio en el que el dron da un punto por cumplido (metros Mercator).</li>
+  <li><b>Dist. encuentro</b>: distancia de encuentro que usa el autopiloto (se manda con los mandos).</li>
+  <li><b>Paracaídas</b>: marcado, lo abre al enviar los mandos.</li>
+</ul>
+<h3>Acción: fijar la casa</h3>
+<ul>
+  <li>Escribe <b>Lat</b>, <b>Lon</b>, <b>Alt</b> y <b>V.RTH</b> (velocidad de vuelta a casa), o pulsa <b>Usar posición actual del dron como casa</b> (copia la última posición recibida).</li>
+  <li>Pulsa <b>Enviar mandos</b>. Cuando el dron confirma, la «H» del mapa pasa a la casa enviada.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="ganancias">8. Ganancias del autopiloto</h2>
+<div class="fila">
+  <figure class="peq"><img src="manual/09_tab_Ganancias.png" alt="Pestaña Ganancias"><figcaption>Pestaña <b>Ganancias</b>.</figcaption></figure>
+  <div style="flex:1; min-width:280px">
+    <p>Las ganancias proporcional (<i>Kp</i>) e integral (<i>Ki</i>) de cada lazo de control:
+    <b>C</b> cabeceo, <b>B</b> banqueo, <b>A</b> altura, <b>V</b> velocidad, <b>R</b> rumbo y
+    <b>Cu</b> curso.</p>
+    <h3>Acción: cambiar ganancias</h3>
+    <ol class="pasos">
+      <li>Escribe los valores nuevos.</li>
+      <li>Marca la <b>casilla</b> de cada lazo que quieras actualizar: el autopiloto solo cambia los lazos marcados.</li>
+      <li>En <b>Sintonización</b>, escribe <i>AsC</i> (cabeceo) o <i>AsB</i> (banqueo) y marca su casilla para activarla.</li>
+      <li>Pulsa <b>Enviar</b>.</li>
+    </ol>
+    <p>Los valores que usa el dron se ven en el <b>Detalle</b> del panel de vuelo (ganancias P / I).</p>
+  </div>
+</div>
+<div class="aviso">Cambiar ganancias en vuelo cambia cómo se controla el avión. Hazlo con el dron en
+una situación segura y de lazo en lazo.</div>
+
+<!-- ===================================================================== -->
+<h2 id="drones">9. Drones</h2>
+<p>La estación usa dos listas de drones, para cosas distintas:</p>
+
+<h3>Pestaña Drones: los aparatos que vuelan</h3>
+<div class="fila">
+  <figure class="peq"><img src="manual/09_tab_Drones.png" alt="Pestaña Drones"><figcaption>Pestaña <b>Drones</b>.</figcaption></figure>
+  <div style="flex:1; min-width:280px">
+    <p>Los drones físicos (o el simulado): nombre, código ID y tipo (ala fija o cuadróptero). Son los
+    que se eligen en <b>Enlace → Dron</b> y a los que se apuntan los vuelos grabados.</p>
+    <h4>Acción: añadir o quitar un dron</h4>
+    <ol class="pasos">
+      <li>Escribe <b>Nombre</b> y <b>Código ID</b> y elige el <b>Tipo</b>.</li>
+      <li>Pulsa <b>Agregar</b>. Para quitar uno, selecciónalo en la tabla y pulsa <b>Eliminar</b>.</li>
+    </ol>
+  </div>
+</div>
+
+<h3>Rutas → Gestionar Drones: los perfiles para planificar</h3>
+<p>Los perfiles con los límites que usa la revisión de rutas: velocidad máxima, autonomía, alturas
+mínima y máxima sobre el terreno, distancia mínima y máxima entre puntos… Son los que se eligen al
+crear una ruta con <b>Nueva</b>. <b>Nuevo Dron</b>, <b>Editar Dron</b> y <b>Eliminar Dron</b> los mantienen.</p>
+<figure class="med"><img src="manual/32_gestionar_drones.png" alt="Gestionar drones"><figcaption>Gestor de perfiles de dron.</figcaption></figure>
+
+<!-- ===================================================================== -->
+<h2 id="grabar">10. Grabar y reproducir vuelos (Objetivo)</h2>
+
+<h3>Acción: grabar un vuelo</h3>
+<ol class="pasos">
+  <li>Conectado, marca <b>Grabar el vuelo</b> en la pestaña <i>Enlace</i>. El número de vuelo se da en ese momento.</li>
+  <li>Se guardan 10 muestras por segundo, sin redondear y con el punto al que va el dron, en <code>Recursos/data/DronDB.db</code>, cada segundo. También el plan que tenga el dron y cada uno que confirme durante el vuelo.</li>
+  <li>Desmarca la casilla para dejar de grabar.</li>
+</ol>
+
+<h3>Acción: reproducir un vuelo</h3>
+<div class="fila">
+  <figure class="peq"><img src="manual/40_objetivo.png" alt="Pestaña Objetivo"><figcaption>Pestaña <b>Objetivo</b>, sin enlace.</figcaption></figure>
+  <div style="flex:1; min-width:280px">
+    <ol class="pasos">
+      <li>Desconecta: con el enlace abierto los controles están apagados.</li>
+      <li>En <i>Objetivo</i>, elige <b>Dron</b> y <b>Vuelo</b>; sale el más reciente.</li>
+      <li>Pulsa <b>▶</b>. El mapa, el panel de vuelo y los instrumentos repiten el vuelo como fue: ruta del plan, puntos cumplidos en verde y líneas de rumbo. <b>▶</b> otra vez pausa; <b>■</b> para y vuelve al principio.</li>
+      <li><b>Avanzar</b> salta a cualquier momento; <b>Velocidad</b> va de ×½ a ×32.</li>
+      <li><b>Ver Datos</b> abre una tabla con todas las muestras; <b>Graficar</b>, cada variable en su franja con su rango real.</li>
+    </ol>
+  </div>
+</div>
+<figure><img src="manual/42_reproduccion.jpg" alt="Reproducción"><figcaption>Reproduciendo el vuelo 1 (segundo 11 de 25): el panel muestra P10 / 10 y los puntos cumplidos en verde.</figcaption></figure>
+<figure><img src="manual/41_graficar.png" alt="Gráficas de un vuelo grabado"><figcaption><b>Graficar</b> sobre el vuelo grabado.</figcaption></figure>
+
+<!-- ===================================================================== -->
+<h2 id="logger">11. Logger y tema</h2>
+<h3>Acción: ver el registro</h3>
+<p><i>Logger → Logger</i> abre el registro de la aplicación: las carpetas que usa, el enlace, la casa,
+la carga del mapa, los avisos… Si algo falla, lo primero es mirar aquí. También se guarda en la carpeta
+<code>log</code>, junto al programa.</p>
+<figure class="med"><img src="manual/31_logger.png" alt="Logger"><figcaption>El Logger.</figcaption></figure>
+
+<h3>Acción: cambiar el tema</h3>
+<p><i>Tema → Claro</i> u <i>Oscuro</i>. Para trabajar al sol, el claro se lee mejor.</p>
+<figure><img src="manual/33_tema_claro.jpg" alt="Tema claro"><figcaption>Tema claro, con el dron siguiendo la ruta (P8 / 10).</figcaption></figure>
+
+<!-- ===================================================================== -->
+<h2 id="mision">12. Ejemplo completo: una misión con el simulador</h2>
+<p><code>simulador_dron</code> está junto al ejecutable. Es un dron de mentira que habla el mismo
+protocolo (TCP 5760 y UDP 14550/14551 a la vez). Sirve para practicar sin dron:</p>
+<pre><code>simulador_dron                     ala fija dando vueltas a casa
+simulador_dron --tipo cuadro       cuadróptero
+simulador_dron --regimen 2         sigue el plan en cuanto llega
+simulador_dron --serie COM6        también por puerto serie
+simulador_dron --corte 120:20      corte de radio a los 120 s, de 20 s
+simulador_dron --help              todas las opciones</code></pre>
+<ol class="pasos">
+  <li>Arranca <code>simulador_dron</code>. En la estación: <b>Dron</b> del mismo tipo que el simulado, <b>Enlace</b> TCP <code>127.0.0.1:5760</code> y <b>Conectar</b>. La primera posición fija la casa («H»).</li>
+  <li>Panel de rutas → <b>Nueva</b> → clic derecho en el mapa donde quieras P1.</li>
+  <li>Coloca P10 donde quieras acabar. Si la revisión marca errores, <b>Proponer ruta…</b> → <b>Usar esta ruta</b>.</li>
+  <li><b>Enviar al dron</b> y espera «✓ El dron ha confirmado el plan».</li>
+  <li><i>Mandos</i>: <b>Automático</b> + <b>Puntos</b> → <b>Enviar mandos</b>.</li>
+  <li>El dron sigue la ruta; los puntos cumplidos se ponen en verde y el panel acaba en «✓ 10/10». Después vuelve a casa y da vueltas sobre ella.</li>
+</ol>
+<figure><img src="manual/30_mision_en_vuelo.jpg" alt="Misión en vuelo"><figcaption>En vuelo hacia P5: P1–P4 cumplidos (verde), rumbo deseado en verde, línea morada hasta el punto (072°, 256 m).</figcaption></figure>
+<table>
+  <tr><th>Mando (en el simulador)</th><th>Qué hace</th></tr>
+  <tr><td>Manual / Estabilizado</td><td>Da vueltas alrededor de casa (no hay mando de radio). No sigue la ruta.</td></tr>
+  <tr><td>Automático + Puntos</td><td>Recorre la ruta una vez; al acabar, vuelve a casa y da vueltas sobre ella.</td></tr>
+  <tr><td>Automático + Circular</td><td>Vueltas alrededor del punto al que iba.</td></tr>
+  <tr><td>Automático + Repetir misión</td><td>Recorre la ruta una y otra vez.</td></tr>
+  <tr><td>Automático + RTL</td><td>Vuelve a casa a V.RTH y a la altura de casa, y da vueltas sobre ella.</td></tr>
+  <tr><td>Paracaídas</td><td>Se para y baja a 5 m/s hasta el suelo.</td></tr>
+  <tr><td>Sin enlace</td><td>En cualquier régimen vuelve a casa y da vueltas hasta recibir mandos nuevos.</td></tr>
+</table>
+<p>Por puerto serie sin cable hace falta un par de puertos virtuales: com0com en Windows (p. ej. COM5↔COM6:
+el simulador en COM6 y la estación en COM5) o <code>socat</code> en Linux.</p>
+
+<!-- ===================================================================== -->
+<h2 id="atajos">13. Atajos de teclado</h2>
+<table>
+  <tr><th>Teclas</th><th>Acción</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>Cerrar la estación</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Capa base Satelital / Open Street Map (las siguientes del paquete, <kbd>Ctrl</kbd>+número)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Mostrar u ocultar el panel de capas</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Mostrar u ocultar el panel de rutas</td></tr>
+  <tr><td>Flechas (<kbd>Mayús</kbd>: más)</td><td>Mover el mapa</td></tr>
+  <tr><td><kbd>+</kbd> / <kbd>-</kbd>, <kbd>RePág</kbd> / <kbd>AvPág</kbd></td><td>Acercar / alejar</td></tr>
+  <tr><td><kbd>Intro</kbd> o doble clic</td><td>Cerrar el polígono que se está dibujando</td></tr>
+  <tr><td><kbd>Supr</kbd> / <kbd>Retroceso</kbd></td><td>Quitar el último vértice del trazado</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Cancelar el trazado o la medida, o quitar la selección</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2 id="problemas">14. Problemas frecuentes</h2>
+<table>
+  <tr><th>Qué pasa</th><th>Qué hacer</th></tr>
+  <tr><td>El mapa sale vacío o de un color.</td><td>No encuentra el paquete de mapas, o no tiene teselas en esa zona y zoom. Mira en el Logger qué paquete carga y revisa <code>[MAPA] paquete=</code> en <code>conf.ini</code>.</td></tr>
+  <tr><td>Barra de estado en <span class="ambar">ámbar</span> justo después de conectar.</td><td>Conectado pero sin tramas: revisa puerto, velocidad (115200), host y puerto, y que el dron o el simulador estén emitiendo.</td></tr>
+  <tr><td>Barra en <span class="rojo">rojo</span> «SIN DATOS» y pitidos.</td><td>Se ha perdido la telemetría más de 3 s: radio, cable o alcance. El dron real aplica su propia lógica de pérdida de enlace.</td></tr>
+  <tr><td>«Enviar al dron (sin enlace)» apagado.</td><td>Conecta primero (pestaña Enlace).</td></tr>
+  <tr><td>«Plan no enviado: …»</td><td>La ruta no cabe en la trama: no tiene 10 puntos, un modo no está entre 0 y 4, o falta un dato. El mensaje dice cuál.</td></tr>
+  <tr><td>La ruta llega al dron pero no la sigue.</td><td>Ponlo en <b>Automático</b> + <b>Puntos</b> en Mandos y pulsa <b>Enviar mandos</b>.</td></tr>
+  <tr><td>«No válida: N errores».</td><td>Pasa el ratón por las filas rojas o abre <b>Análisis</b>: cada error dice cómo arreglarlo. <b>Proponer ruta…</b> busca una alternativa.</td></tr>
+  <tr><td>«Sin datos de elevación».</td><td>El paquete no cubre la zona con elevación: revisa las alturas a mano o añade los <code>.hgt</code>.</td></tr>
+  <tr><td>Las propuestas pasan igual por una zona.</td><td>El polígono no cabe en el pasillo: sube cuánto puede apartarse de la recta, o mueve P1 o P10. La ventana lo avisa.</td></tr>
+  <tr><td>Los controles de Objetivo están apagados.</td><td>Se reproduce sin enlace: desconecta primero.</td></tr>
+</table>
+
+</main>
+</body>
+</html>

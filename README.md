@@ -204,5 +204,7 @@ simulador en COM6 y la estación en COM5) o `socat` en Linux.
 
 ## Documentación
 
+- **`docs/MANUAL.html`** (y su PDF, `docs/EstacionTerrena_Manual.pdf`): manual de
+  usuario por módulos y acciones, con capturas de la estación (`docs/manual/`).
 - `docs/BITACORA.md`: qué se ha hecho y por qué.
 - `docs/PENDIENTES.md`: lo que queda (fase de mejora del código).

@@ -53,6 +53,12 @@ hacer una, se borra de aquí y se cuenta en `BITACORA.md`.
     polígonos que dibuja el operador. Falta decidir cuáles del paquete son
     zonas prohibidas (no todas lo son: aguas, corredores...);
   - ajustar los pesos de las tres prioridades con vuelos reales.
+- **Borrar u ocultar los polígonos dibujados** (visto al hacer el manual, §40):
+  se guardan solos (§37) y Proponer ruta los evita (§39), pero la estación no
+  tiene herramienta de editar ni la capa «Dibujos» sale en el panel de capas, así
+  que un polígono puesto por error se queda para siempre. libmapa ya lo sabe
+  hacer (herramienta de editar + Supr); falta exponerlo en MapaMision y en la
+  barra, y quizá la capa en el panel para ocultarla.
 
 ## Fase 2: mejora del código (por orden)
 

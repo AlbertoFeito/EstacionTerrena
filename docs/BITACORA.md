@@ -1813,3 +1813,55 @@ polígonos ha tenido en cuenta, o cómo dibujar uno.
 mínima y máxima del dron se mide aquí sobre el terreno, y el plan va en metros
 Mercator, un ~9 % más largos en Cuba. Si el autopiloto mide en Mercator, ve
 los tramos más largos de lo que la estación calcula.
+
+## 40. Manual de usuario
+
+**Qué.** `docs/MANUAL.html` y su PDF (`docs/EstacionTerrena_Manual.pdf`, 30
+páginas A4). Está dividido por módulos y, en cada uno, por acciones:
+
+1. primeros pasos y vista general numerada;
+2. enlace;
+3. instrumentos y panel de vuelo;
+4. mapa, capas y herramientas;
+5. rutas;
+6. proponer ruta;
+7. mandos;
+8. ganancias;
+9. drones;
+10. grabar y reproducir;
+11. logger y tema;
+12. una misión completa con el simulador;
+13. atajos;
+14. problemas frecuentes.
+
+Lleva 42 capturas en `docs/manual/` (3,3 MB): JPEG las pantallas con mapa,
+PNG los recortes de interfaz.
+
+**Por qué así.** El README explica cómo está hecha la estación y cómo
+probarla. Quien la usa en el campo necesita otra cosa: qué botón pulsar para
+cada tarea y qué significa lo que ve. Las capturas salen de la estación de
+verdad (Xvfb a 1366×768) con `simulador_dron` conectado por TCP, así que lo que
+enseñan es lo que hace hoy el programa:
+
+- una ruta con errores y su análisis;
+- las propuestas que rodean la loma y las zonas;
+- el envío y la confirmación;
+- la misión volada con los puntos cumplidos;
+- la reproducción del vuelo grabado.
+
+Para que el mapa no saliera vacío (el paquete de pruebas no trae teselas), se
+bajaron con `fill_tiles` de libmapa 682 teselas de Esri Clarity, solo de la
+costa de La Habana (z8–z16). Están en el paquete de pruebas de la sesión, no en
+el repo.
+
+El texto se comprobó contra el código: menús y atajos de `MenusEstacion`,
+teclas de `MapView`, tooltips de Mandos y casillas de Ganancias. Solo se
+listan los atajos que salen en los menús.
+
+**Visto al hacerlo.** Los polígonos dibujados no se pueden borrar ni ocultar
+desde la estación. El manual lo avisa y queda en PENDIENTES.
+
+**PDF.** Chromium headless:
+`chrome --headless --no-sandbox --disable-gpu --no-pdf-header-footer
+--print-to-pdf=docs/EstacionTerrena_Manual.pdf docs/MANUAL.html`.
+Cada módulo empieza página.
