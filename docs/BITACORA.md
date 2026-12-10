@@ -2002,4 +2002,9 @@ revisen igual.
 
 `giroCerradoDelAlaFija` pasa sin cambios. Pasan las 135 pruebas.
 
+**Decisión del usuario (10-12).** Las capas fijas del paquete (aguas,
+corredores...) **no** cuentan como zonas a evitar en «Proponer ruta»: para volar
+hace falta permiso de vuelo, y ahí se decide por dónde. Siguen contando solo los
+polígonos que dibuja el operador. Se quita de `PENDIENTES.md`.
+
 (Esta sección sigue a la 42, que va en la rama `claude/traza-altura`.)
