@@ -2062,7 +2062,7 @@ revisen igual.
 - con 80 m ya no hay aviso;
 - con 0 es el de siempre.
 
-`giroCerradoDelAlaFija` pasa sin cambios. Pasan las 135 pruebas.
+`giroCerradoDelAlaFija` pasa sin cambios. Pasan las 136 pruebas (con las de la §42).
 
 **Decisión del usuario (10-12).** Las capas fijas del paquete (aguas,
 corredores...) **no** cuentan como zonas a evitar en «Proponer ruta»: para volar
