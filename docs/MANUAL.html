@@ -113,7 +113,7 @@ dice qué carpetas usa («Configuración: …», «Datos: …»).</p>
   <tr><td><span class="num">4</span></td><td>Pestañas</td><td>Enlace, Drones, Mandos, Ganancias, Objetivo.</td><td>2, 7–10</td></tr>
   <tr><td><span class="num">5</span></td><td>Panel de vuelo</td><td>Régimen, misión, punto, distancia, rumbo y satélites en grande.</td><td><a href="#vuelo">3</a></td></tr>
   <tr><td><span class="num">6</span></td><td>Mapa</td><td>Dron, casa («H»), ruta, zonas dibujadas, líneas de rumbo.</td><td><a href="#mapa">4</a></td></tr>
-  <tr><td><span class="num">7</span></td><td>Panel de capas</td><td>Elegir la capa base y mostrar u ocultar capas del paquete y las zonas dibujadas.</td><td><a href="#capas">4</a></td></tr>
+  <tr><td><span class="num">7</span></td><td>Panel de capas</td><td>Elegir la capa base, mostrar u ocultar capas del paquete y las zonas dibujadas, y la leyenda de la traza.</td><td><a href="#capas">4</a></td></tr>
   <tr><td><span class="num">8</span></td><td>Panel de rutas</td><td>Crear, revisar, proponer y enviar la ruta de 10 puntos.</td><td><a href="#rutas">5</a></td></tr>
   <tr><td><span class="num">9</span></td><td>Barra de estado</td><td>Estado del enlace, tiempo conectado, posición y cota bajo el ratón.</td><td><a href="#estado-enlace">2</a></td></tr>
 </table>
@@ -212,11 +212,29 @@ motor, velocidad y altura. La leyenda dice el rango real de cada una en la venta
 
 <h3>Qué se ve del dron en el mapa</h3>
 <ul>
-  <li>El icono del dron con su velocidad (V) y altura (H).</li>
+  <li>El icono del dron con su velocidad (V) y altura (H). Su color es el del régimen.</li>
+  <li>La <b>traza</b>: el camino recorrido (los últimos 10 minutos). Cada tramo lleva el <b>color de la altura</b> a la que voló el dron (leyenda abajo y en el panel de capas).</li>
   <li>El <b>rumbo deseado</b> (verde) y, en automático, el <b>rumbo actual</b> (azul): vectores de 150 px.</li>
   <li>Una <b>línea morada</b> hasta el punto al que se dirige, con su rumbo y distancia.</li>
   <li>La <b>casa</b>, una «H» verde. La fija la primera posición que llega, o la que se mande en <a href="#mandos">Mandos</a>.</li>
   <li>Los <b>puntos cumplidos</b>, en verde.</li>
+</ul>
+
+<h3 id="traza">La traza con color por altura</h3>
+<figure><img src="manual/25_traza_altura.png" alt="Traza por altura"><figcaption>El dron sube en vueltas de 20 a 250 m: la traza pasa de rojo a magenta. A la derecha, la leyenda en el panel de capas.</figcaption></figure>
+<table>
+  <tr><th>Color</th><th>Altura</th><th>Qué dice</th></tr>
+  <tr><td>Rojo</td><td>menos de 30 m</td><td>Por debajo de la altura mínima que admite un dron (30 m).</td></tr>
+  <tr><td>Naranja</td><td>30 – 60 m</td><td>Dentro de los límites, en la parte baja.</td></tr>
+  <tr><td>Amarillo</td><td>60 – 100 m</td><td>Dentro de los límites, en la parte baja.</td></tr>
+  <tr><td>Verde lima</td><td>100 – 150 m</td><td>Dentro de los límites, en la parte alta.</td></tr>
+  <tr><td>Cian</td><td>150 – 200 m</td><td>Dentro de los límites, en la parte alta.</td></tr>
+  <tr><td>Magenta</td><td>200 m o más</td><td>Por encima de la altura máxima que admite un dron (200 m).</td></tr>
+</table>
+<ul>
+  <li>La altura es la que manda el dron en la telemetría (la «H» del rótulo).</li>
+  <li>Para volver a la traza de antes, de <b>un solo color según el régimen</b> (rojo manual, amarillo estabilizado, verde automático), desmarca <b>Vuelo → Traza con color por altura</b> en el panel de capas. Se recolorea entera, también lo ya recorrido, y se recuerda en <code>conf.ini</code>.</li>
+  <li>Al reproducir un vuelo grabado (<a href="#grabar">10</a>) la traza sale igual, con su altura.</li>
 </ul>
 
 <!-- ===================================================================== -->
@@ -237,6 +255,7 @@ motor, velocidad y altura. La leyenda dice el rango real de cada una en la venta
     <ul>
       <li><b>Menú Capas</b>: la capa base (Satelital <kbd>Ctrl</kbd>+<kbd>S</kbd>, Open Street Map <kbd>Ctrl</kbd>+<kbd>O</kbd>…). Las capas son las que trae el <code>mapa.json</code> del paquete.</li>
       <li><b>Panel de capas</b> (<i>Capas → Panel de capas</i>): flota a la derecha. Marca o desmarca para mostrar u ocultar la capa base, el mapa híbrido (calles y nombres encima, con sus grupos) y las capas fijas del paquete.</li>
+      <li>En <b>Vuelo</b>, <b>Traza con color por altura</b> y su leyenda (ver <a href="#traza">la traza</a>).</li>
       <li>En <b>Del operador</b>, <b>Zonas dibujadas (N)</b> dice cuántos polígonos hay dibujados. Desmarcada, las zonas no se ven <b>ni cuentan</b> para <i>Proponer ruta</i>; no se borran.</li>
       <li>El híbrido y las capas fijas arrancan ocultos; lo que dejes puesto se recuerda en <code>conf.ini</code>.</li>
       <li>Si el paquete no trae elevación, se usa la carpeta de <code>.hgt</code> (<code>C:/CubaAlt</code>).</li>

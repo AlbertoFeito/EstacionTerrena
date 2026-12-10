@@ -13,6 +13,8 @@ El mapa es **libmapa** (repositorio `LibMapaStatic`), instalada aparte.
 - **libmapa instalada con el mismo Qt**: por defecto en `C:/libmapa/qt6`
   (o `qt5`). Ver `docs/DESPLIEGUE.md` de LibMapaStatic. Trae dentro QCustomPlot
   2.1.1; la estación solo usa su cabecera (`Principal/graficar/qcustomplot.h`).
+  Hace falta una libmapa con la traza por altura (`AltitudeColorScale`, el
+  PR #63 de LibMapaStatic) o posterior; con una anterior no compila.
 - El **paquete de datos del mapa** (la carpeta con `mapa.json` y las
   `.sqlitedb`): en el PC de desarrollo, `D:\QtPro\Recursos`.
 
@@ -63,6 +65,11 @@ ratón o el polígono; mientras tanto la ruta no se puede elegir, para que `Supr
 no le quite puntos. La **papelera** los borra todos (pregunta antes). En el panel
 de capas, *Del operador → Zonas dibujadas (N)* los oculta sin borrarlos: ocultos
 tampoco cuentan para *Proponer ruta*.
+
+La **traza del dron** lleva el color de la altura a la que voló (rojo por
+debajo de 30 m, magenta por encima de 200 m, de cálido a frío entre medias),
+con la traza por altura de libmapa. La leyenda está en el panel de capas
+(*Vuelo*); desmarcándola vuelve la traza de un color según el régimen.
 
 ## Dónde guarda sus datos
 
