@@ -1107,9 +1107,12 @@ RevisionRuta RoutePlanner::revisar(const QList<E_Punto> &p, const FuncionTerreno
                QStringLiteral("Revisa las alturas a ojo, o añade la elevación al paquete del mapa."));
 
     // --- Giros del ala fija: el siguiente punto, fuera del circulo de giro ---
-    // Al llegar a un punto gira con un radio r (por la velocidad). Si el
-    // siguiente queda dentro de su circulo de giro (d < 2·r·sen θ, con θ lo que
-    // gira), no puede ir directo: se pasa y da una vuelta para alcanzarlo.
+    // Gira con un radio r (por la velocidad) y empieza al entrar en el radio de
+    // acercamiento Ra del punto, Ra antes de llegar (si no hay, en el punto).
+    // Con el giro hacia x, avanzando por y y empezando en el origen, el centro
+    // del giro esta en (r, 0) y el siguiente punto en w = (d·sen θ, d·cos θ + Ra).
+    // Si cae dentro del circulo (|w|² < 2·r·wx), no puede ir directo: se pasa y
+    // da una vuelta para alcanzarlo. Con Ra = 0 es d < 2·r·sen θ.
     if (alaFija) {
         const double tanAlabeo = std::tan(qDegreesToRadians(kAlabeoGrados));
         for (int i = 1; i + 1 < n; ++i) {
@@ -1119,29 +1122,48 @@ RevisionRuta RoutePlanner::revisar(const QList<E_Punto> &p, const FuncionTerreno
             const double v = std::max<double>(p[i].velocidad, 0.0);
             const double radio = radioDeGiro(v);
             const double d = p[i].distanciaA(p[i + 1]);
+            const double ra = std::min(m_radioAcercamiento, p[i - 1].distanciaA(p[i]));
             const double sen = std::sin(qDegreesToRadians(giro));
-            const double necesita = 2.0 * radio * sen;
-            if (d >= necesita)
+            const double cosg = std::cos(qDegreesToRadians(giro));
+            // |w|² - 2·r·wx para un giro de t grados (>= 0: lo alcanza).
+            auto margen = [&](double t, double r) {
+                const double st = std::sin(qDegreesToRadians(t)), ct = std::cos(qDegreesToRadians(t));
+                return d * d + 2.0 * d * ra * ct + ra * ra - 2.0 * r * d * st;
+            };
+            if (margen(giro, radio) >= 0.0)
                 continue;
+            // Distancia a la que el siguiente queda justo en el borde: la raiz
+            // mayor de d² + 2·d·(Ra·cos θ - r·sen θ) + Ra² = 0.
+            const double b = radio * sen - ra * cosg;
+            const double necesita = b + std::sqrt(std::max(0.0, b * b - ra * ra));
             const QString pn = nombre(i), sig = nombre(i + 1);
             QStringList arreglos;
-            const double radioCabe = d / (2.0 * sen);
+            const double radioCabe = (d * d + 2.0 * d * ra * cosg + ra * ra) / (2.0 * d * sen);
             const double vCabe = std::sqrt(radioCabe * g * tanAlabeo);
             if (radioCabe >= droneChars.minTurnRadius && vCabe >= droneChars.minSpeed)
                 arreglos << QStringLiteral("baja la velocidad en %1 a %2 m/s o menos").arg(pn, vel(vCabe));
             arreglos << QStringLiteral("aleja %1 hasta %2 m de %3").arg(sig, num(necesita), pn);
-            if (giro <= 90.0 && d < 2.0 * radio)
-                arreglos << QStringLiteral("abre el giro a menos de %1°")
-                                .arg(num(qRadiansToDegrees(std::asin(d / (2.0 * radio)))));
+            if (giro <= 90.0 && margen(90.0, radio) < 0.0) {
+                // El mayor giro que si alcanza (margen baja al crecer el giro).
+                double lo = 0.0, hi = giro;
+                for (int k = 0; k < 40; ++k) {
+                    const double mid = 0.5 * (lo + hi);
+                    (margen(mid, radio) >= 0.0 ? lo : hi) = mid;
+                }
+                arreglos << QStringLiteral("abre el giro a menos de %1°").arg(num(lo));
+            }
             QString solucion = arreglos.join(QStringLiteral(", o "));
             solucion[0] = solucion[0].toUpper();
+            const QString empieza = ra > 0.5
+                ? QStringLiteral("; empieza a girar %1 m antes, al entrar en el radio de acercamiento,").arg(num(ra))
+                : QString();
             anadir(Gravedad::Aviso, QStringLiteral("giro_cerrado"), i, i + 1,
                    QStringLiteral("Giro demasiado cerrado para su velocidad"),
                    QStringLiteral("En %1 gira %2°. A %3 m/s el ala fija gira con un radio de unos %4 m "
-                                  "(alabeo de %5°) y %6 está a %7 m: queda dentro del círculo de giro. "
+                                  "(alabeo de %5°)%8 y %6 está a %7 m: queda dentro del círculo de giro. "
                                   "Girando al máximo no puede apuntarle, así que se pasará y dará vueltas; "
                                   "puede que no llegue a alcanzarlo (míralo en la trayectoria probable del mapa).")
-                       .arg(pn, num(giro), vel(v), num(radio), num(kAlabeoGrados), sig, num(d)),
+                       .arg(pn, num(giro), vel(v), num(radio), num(kAlabeoGrados), sig, num(d), empieza),
                    solucion + QLatin1Char('.'));
         }
     }

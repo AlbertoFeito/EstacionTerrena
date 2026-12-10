@@ -1959,3 +1959,47 @@ Después, a petición del usuario, se borró el manual de 2024 de la raíz
 (`Manual de usuario EstacionTerrena.docx`): estaba desactualizado y sus
 apartados de requisitos e instalación estaban vacíos. Queda en el historial de
 git (primer commit). El manual es ahora el de `docs/`.
+
+## 43. El aviso de giro cerrado cuenta con el radio de acercamiento
+
+Estaba en `PENDIENTES.md`: la revisión de la ruta (§30) suponía que el ala fija
+empieza a girar **en** el punto, pero el dron pasa al punto siguiente (y gira)
+en cuanto entra en el radio de acercamiento de Mandos, unos metros antes. El
+aviso de «giro demasiado cerrado» salía entonces en giros que el dron sí puede
+hacer.
+
+**La cuenta.** Con el giro hacia x y el avance por y, el dron empieza a girar
+en el origen, Ra metros antes del punto, y el centro del giro queda en (r, 0).
+El siguiente punto, a d metros del punto y tras un giro θ, está en
+w = (d·sen θ, d·cos θ + Ra). Lo alcanza directo si queda fuera del círculo:
+|w|² ≥ 2·r·d·sen θ. Con Ra = 0 es la condición de antes, d ≥ 2·r·sen θ, así que
+sin radio nada cambia. Los arreglos que propone se rehacen con la misma cuenta:
+
+- la velocidad que cabe sale del radio que deja el punto justo en el borde;
+- «aleja P3 hasta X m» es la raíz mayor de
+  d² + 2·d·(Ra·cos θ − r·sen θ) + Ra² = 0;
+- «abre el giro a menos de N°» se busca por bisección (el margen baja al
+  crecer el giro).
+
+Ra no pasa del largo del tramo de llegada. La explicación del aviso dice cuántos
+metros antes empieza a girar.
+
+**De dónde sale Ra.** Es el mismo que ya usa la trayectoria probable: el de
+Mandos que tiene el mapa, en metros Mercator, pasado a metros sobre el terreno
+con cos(lat). `CControladora::pintarRutaEnMapa` se lo da al modelo
+(`MiModelo::ponerRadioAcercamiento`). El modelo lo mete en la firma de la
+revisión, la rehace si cambia y avisa a la tabla y al resumen. También se lo
+pasa al planificador antes de proponer rutas, para que las propuestas se
+revisen igual.
+
+**Comprobado.** Test nuevo `giroConRadioDeAcercamiento`, con el mismo giro de
+90° a 20 m/s (r = 70,6 m) con P3 a 100 m:
+
+- con 50 m de radio sigue el aviso, pide 121 m en vez de 141 y dice «50 m
+  antes»;
+- con 80 m ya no hay aviso;
+- con 0 es el de siempre.
+
+`giroCerradoDelAlaFija` pasa sin cambios. Pasan las 135 pruebas.
+
+(Esta sección sigue a la 42, que va en la rama `claude/traza-altura`.)

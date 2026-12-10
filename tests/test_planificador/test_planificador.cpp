@@ -90,6 +90,7 @@ private slots:
     void terrenoConLaAlturaReal();
     void sinDatosDeTerrenoSeDice();
     void giroCerradoDelAlaFija();
+    void giroConRadioDeAcercamiento();
     void anguloGiroGeodesico();
     void radioDeGiroComoUnGiroCoordinado();
     void autonomia();
@@ -641,6 +642,32 @@ void TestPlanificador::giroCerradoDelAlaFija()
     cuadro.type = DroneType::QUADCOPTER;
     ruta[2].pos = ruta[1].pos.atDistanceAndAzimuth(100, 0);
     QVERIFY(conCodigo(RoutePlanner(cuadro).revisar(ruta), "giro_cerrado").isEmpty());
+}
+
+// Con radio de acercamiento empieza a girar antes: el mismo giro de 90° con P3
+// a 100 m. Con 50 m de radio necesita r + √(r² - 50²) = 120,5 m (aviso, y lo dice);
+// con 80 m (mas que r = 70,6) ya lo alcanza. 0 es lo de siempre (141 m).
+void TestPlanificador::giroConRadioDeAcercamiento()
+{
+    RoutePlanner rp(alaFija());
+    auto ruta = recta(2, 300, 100, 20);
+    ruta.append(punto("P3", 0, 100, 20));
+    ruta[2].pos = ruta[1].pos.atDistanceAndAzimuth(100, 0);
+
+    rp.ponerRadioAcercamiento(50.0);
+    const auto giro = conCodigo(rp.revisar(ruta), "giro_cerrado");
+    QCOMPARE(giro.size(), 1);
+    QVERIFY2(giro.first().solucion.contains("hasta 121 m"), qPrintable(giro.first().solucion));
+    QVERIFY2(giro.first().explicacion.contains("50 m antes"), qPrintable(giro.first().explicacion));
+
+    rp.ponerRadioAcercamiento(80.0);
+    QVERIFY(conCodigo(rp.revisar(ruta), "giro_cerrado").isEmpty());
+
+    rp.ponerRadioAcercamiento(0.0);
+    const auto sinRadio = conCodigo(rp.revisar(ruta), "giro_cerrado");
+    QCOMPARE(sinRadio.size(), 1);
+    QVERIFY(sinRadio.first().solucion.contains("141 m"));
+    QVERIFY(!sinRadio.first().explicacion.contains("antes"));
 }
 
 // Un angulo recto en el terreno es de 90° tambien a 60° de latitud (con

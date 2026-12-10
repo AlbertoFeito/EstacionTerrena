@@ -42,9 +42,6 @@ hacer una, se borra de aquí y se cuenta en `BITACORA.md`.
 - En **Repetir misión** el dron vuelve de P10 a P1 y empieza otra vez: la
   revisión (§30) no mira ese tramo de cierre ni los giros en P10 y P1. Se puede
   añadir cuando se sepa qué hace el autopiloto al acabar cada vuelta.
-- La revisión supone que el dron gira al llegar al punto. Con el radio de
-  acercamiento de Mandos empieza antes; si se le pasa ese radio, el aviso de
-  giro cerrado sería más justo.
 
 - **Proponer ruta** (§33; afinado, zonas a evitar y protocolo en §39), lo que queda:
   - una búsqueda por toda la rejilla (A*, con el rumbo si hace falta el radio de

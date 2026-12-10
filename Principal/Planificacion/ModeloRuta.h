@@ -196,6 +196,10 @@ public:
     //! Por donde iria el dron en planta (RoutePlanner::trayectoriaProbable),
     //! con \a radioAcercamiento en metros sobre el terreno.
     QVector<QGeoCoordinate> trayectoriaProbable(double radioAcercamiento) const;
+    //! Radio de acercamiento de Mandos en metros sobre el terreno: la revision
+    //! de los giros (y las propuestas) cuentan con que el dron empieza a girar
+    //! al entrar en el. Se rehace la revision si cambia.
+    void ponerRadioAcercamiento(double metros);
 
     //! Cota del terreno en metros, o NaN si no hay dato.
     double cotaTerreno(const QGeoCoordinate &pos) const;
@@ -322,6 +326,7 @@ private:
     AlturaWorker *m_alturaWorker = nullptr;     ///< Worker para obtener alturas del terreno.
     mutable RevisionRuta m_revision;            ///< Ultima revision de la ruta.
     mutable QByteArray m_firmaRevision;         ///< De que puntos y dron es m_revision.
+    double m_radioAcercamiento = 0.0;           ///< Metros sobre el terreno (Mandos).
 
     /**
      * @brief Inicializa la base de datos SQLite y crea las tablas necesarias si no existen.
