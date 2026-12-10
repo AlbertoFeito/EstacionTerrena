@@ -1959,3 +1959,65 @@ Después, a petición del usuario, se borró el manual de 2024 de la raíz
 (`Manual de usuario EstacionTerrena.docx`): estaba desactualizado y sus
 apartados de requisitos e instalación estaban vacíos. Queda en el historial de
 git (primer commit). El manual es ahora el de `docs/`.
+
+## 42. La traza del dron con color por altura (libmapa nueva)
+
+**Antes, la libmapa nueva.** En LibMapaStatic se fusionaron desde la última
+versión usada aquí los PR #57 a #63: perfil por tipo de medio (CPA en 3D,
+antigüedad), rótulo fijado, carga en lote de objetivos (`addTargets`,
+`setTargets`) y la traza con color por altura. Se miró qué cambia para la
+estación:
+
+- en `include/libmapa/` solo hay **añadidos**: ninguna firma quitada ni
+  cambiada, y el `.pro` de qmake es el mismo;
+- se compiló e instaló la libmapa de `main` y, contra ella, la estación de
+  `main` **sin tocar**: compila sin avisos nuevos y pasan las 134 pruebas.
+
+**Qué se hizo.** El usuario pidió usar la traza con colores de la librería.
+
+- `VistaTelemetria` pasa la altura de la telemetría (la «H» del rótulo) en la
+  posición del dron: `QGeoCoordinate(lat, lon, altura)`. libmapa la guarda en el
+  historial, así que la traza se puede recolorear entera.
+- `MapaMision` pone al dron una `AltitudeColorScale` con seis bandas:
+  - rojo por debajo de 30 m y magenta desde 200 m. Son los límites que admite
+    la ficha de un dron (`dronedialog`: mínima ≥ 30 m, máxima ≤ 200 m), así que
+    esos dos colores dicen «fuera de lo que puede volar un dron»;
+  - naranja, amarillo, verde lima y cian entre medias (30, 60, 100, 150 y
+    200 m), de cálido a frío según sube;
+  - no se usan el verde puro ni el azul, que son los de los vectores de rumbo.
+- La escala va dentro del `MapTarget` que se rehace con cada trama
+  (`actualizarVehiculo`), porque `addTarget` repone el struct entero.
+- La traza de antes (un color según el régimen) no se pierde: en el panel de
+  capas, grupo nuevo **Vuelo → Traza con color por altura**, con la leyenda
+  debajo (un cuadro de color por banda). Desmarcada, se quita la escala y la
+  traza vuelve al color del régimen, también lo ya recorrido. El icono del dron
+  sigue con el color del régimen en los dos casos.
+- Se guarda en `conf.ini` (`[CAPAS] traza_altura`). Al probarlo en la estación
+  salió `traza_altura=` vacío: `PanelesMapa` trataba toda clave que no fuera
+  `base` o `hibrido` como lista de ids. Ahora es booleana y se carga al abrir;
+  vacía o sin clave, se queda por altura.
+- La reproducción de vuelos pasa por el mismo `VistaTelemetria::mostrar`, así
+  que también sale con colores.
+
+Las bandas van fijas en el código: si el autopiloto resultara mandar la altura
+sobre otra referencia (ver la pregunta de la altura en `PENDIENTES.md`), basta
+con cambiar los cortes en `kBandasTraza`.
+
+**Manual.** Apartado nuevo «La traza con color por altura» en el §3 (captura
+del simulador subiendo en vueltas de 20 a 250 m y tabla de colores), el panel
+de capas con el grupo *Vuelo*, y regenerados el PDF y el `.docx`. Las capturas
+de pantalla completa siguen con el panel de capas de antes (sin el grupo
+*Vuelo*); la imagen del panel sí es la nueva.
+
+**Comprobado.**
+
+- Test nuevo `trazaConColorPorAltura`: la escala tiene las seis bandas, 20, 120
+  y 250 m caen en la suya, el historial guarda la altura, apagarla quita la
+  escala (y la trama siguiente no la vuelve a poner), y el panel tiene la
+  casilla y una fila por banda; desmarcarla la apaga.
+- `estadoDeCapasSeRestaura` guarda y restaura la traza apagada;
+  `panelDeCapas` cuenta el grupo nuevo.
+- Pasan las 135 pruebas.
+- En la estación con el simulador: la traza pasa de rojo a magenta mientras el
+  dron sube; al desmarcar sale toda verde (automático); al reabrir sigue
+  desmarcada.

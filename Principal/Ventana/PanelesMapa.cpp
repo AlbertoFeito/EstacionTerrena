@@ -17,7 +17,8 @@
 // ';' para distinguir "ninguno" (cadena vacia) de "nunca guardado" (sin clave).
 static bool esListaDeCapas(const QString &clave)
 {
-    return clave != QLatin1String("base") && clave != QLatin1String("hibrido");
+    return clave != QLatin1String("base") && clave != QLatin1String("hibrido")
+           && clave != QLatin1String("traza_altura");
 }
 
 // Crea los dos paneles (capas y rutas) con lo que dice conf.ini y se pone a
@@ -41,7 +42,7 @@ void PanelesMapa::crearPanelCapas(Ci_Principal *ventana)
 {
     MyQSetting settings;
     const QString ini = Rutas::confIni();
-    QStringList claves = {"base", "hibrido", "hibrido_ocultos", "fijas"};
+    QStringList claves = {"base", "hibrido", "hibrido_ocultos", "fijas", "traza_altura"};
     for (const CapaMapa &b : m_mapa->capasBase())
         claves.append("ocultos_" + b.id);
     QVariantMap estado;

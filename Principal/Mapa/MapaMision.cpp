@@ -38,6 +38,29 @@ const double kSeparacionRotuloPx = 34.0;
 // (sin plan llega 0,0, que cae en el golfo de Guinea): no se dibuja la linea.
 const double kMaxProximoM = 100000.0;
 const QColor kColorLineaRuta(255, 150, 10);
+
+// Bandas de la traza por altura (metros, la altura que da la telemetria). Los
+// cortes de 30 y 200 m son los limites que admite la ficha del dron
+// (dronedialog): rojo por debajo del minimo y magenta por encima del maximo;
+// entre ambos, de calido a frio segun sube.
+struct BandaFija { double desde, hasta; QColor color; };
+const BandaFija kBandasTraza[] = {
+    { -std::numeric_limits<double>::infinity(), 30.0, QColor(220, 30, 30) },
+    { 30.0, 60.0, QColor(255, 140, 0) },
+    { 60.0, 100.0, QColor(255, 230, 0) },
+    { 100.0, 150.0, QColor(150, 230, 40) },
+    { 150.0, 200.0, QColor(0, 210, 230) },
+    { 200.0, std::numeric_limits<double>::infinity(), QColor(230, 0, 230) },
+};
+
+// La escala de libmapa con esas bandas.
+AltitudeColorScale escalaTraza()
+{
+    AltitudeColorScale e;
+    for (const BandaFija &b : kBandasTraza)
+        e.bands.append({ b.desde, b.hasta, b.color });
+    return e;
+}
 const QColor kColorTrayectoria(255, 213, 79);   // amarillo claro: lo que haria el dron
 const QColor kColorPunto(Qt::red);
 const QColor kColorCumplido(Qt::green);
@@ -339,6 +362,7 @@ QVariantMap MapaMision::estadoCapas() const
         if (c.visible)
             fijas.append(c.id);
     e.insert(QStringLiteral("fijas"), fijas);
+    e.insert(QStringLiteral("traza_altura"), m_trazaPorAltura);
     for (const CapaMapa &b : capasBase()) {
         const QVector<CapaMapa> grupos = gruposCapaBase(b.id);
         if (!grupos.isEmpty())
@@ -372,6 +396,10 @@ void MapaMision::restaurarCapas(const QVariantMap &estado)
         const QStringList fijas = estado.value(QStringLiteral("fijas")).toStringList();
         for (const CapaMapa &c : capasFijas())
             ponerCapaFijaVisible(c.id, fijas.contains(c.id));
+        // Sin clave (o vacia) se queda como viene: por altura.
+        const QVariant traza = estado.value(QStringLiteral("traza_altura"));
+        if (!traza.toString().isEmpty())
+            ponerTrazaPorAltura(traza.toBool());
     }
     emit capasCambiadas();
 }
@@ -434,9 +462,50 @@ void MapaMision::actualizarVehiculo(const QGeoCoordinate &pos, double rumboDeg,
     t.label = rotulo;
     t.kind = QStringLiteral("dron");
     t.color = colorTraza;
+    if (m_trazaPorAltura)
+        t.trailAltitudeScale = escalaTraza();
     if (const auto anterior = m_mapa->target(kIdVehiculo))
         t.labelOffsetPx = anterior->labelOffsetPx;
     m_vehiculo = m_mapa->addTarget(t);
+}
+
+// Textos y colores de las bandas, para la leyenda.
+QVector<MapaMision::BandaTraza> MapaMision::bandasTraza()
+{
+    QVector<BandaTraza> v;
+    for (const BandaFija &b : kBandasTraza) {
+        QString texto;
+        if (std::isinf(b.desde))
+            texto = QCoreApplication::translate("MapaMision", "menos de %1 m").arg(b.hasta);
+        else if (std::isinf(b.hasta))
+            texto = QCoreApplication::translate("MapaMision", "%1 m o más").arg(b.desde);
+        else
+            texto = QStringLiteral("%1 – %2 m").arg(b.desde).arg(b.hasta);
+        v.append({ texto, b.color });
+    }
+    return v;
+}
+
+// ¿La traza va por altura o por regimen?
+bool MapaMision::trazaPorAltura() const
+{
+    return m_trazaPorAltura;
+}
+
+// Cambia el color de la traza. libmapa la recolorea entera (el historial
+// guarda la altura), asi que tambien cambia lo ya recorrido.
+void MapaMision::ponerTrazaPorAltura(bool porAltura)
+{
+    if (porAltura == m_trazaPorAltura)
+        return;
+    m_trazaPorAltura = porAltura;
+    if (m_vehiculo >= 0) {
+        if (porAltura)
+            m_mapa->setTargetTrailAltitudeScale(m_vehiculo, escalaTraza());
+        else
+            m_mapa->clearTargetTrailAltitudeScale(m_vehiculo);
+    }
+    emit capasCambiadas();
 }
 
 // Guarda los rumbos pedidos y redibuja las tres lineas.

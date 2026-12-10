@@ -101,6 +101,8 @@ public:
     // --- Vuelo -----------------------------------------------------------
     //! Coloca (o crea) el dron y alarga su traza. \a simbolo se gira con el
     //! rumbo; \a rotulo va junto al simbolo ("V: ... km/h\nH: ... m").
+    //! La altura de \a pos (metros) colorea la traza (ver trazaPorAltura);
+    //! sin ella, el tramo sale con \a colorTraza.
     void actualizarVehiculo(const QGeoCoordinate &pos, double rumboDeg,
                             const QColor &colorTraza, const QPixmap &simbolo,
                             const QString &rotulo);
@@ -171,6 +173,18 @@ public:
     bool dibujosVisibles() const;
     void ponerDibujosVisibles(bool visibles);
 
+    //! Una banda de la traza por altura, para la leyenda del panel de capas.
+    struct BandaTraza {
+        QString texto;   // "100 – 150 m"
+        QColor color;
+    };
+    //! Las bandas de la traza por altura, de la mas baja a la mas alta.
+    static QVector<BandaTraza> bandasTraza();
+    //! La traza del dron toma el color de su altura (true, por defecto) o el
+    //! del regimen de vuelo, como antes (false). Rehace la traza que ya hay.
+    bool trazaPorAltura() const;
+    void ponerTrazaPorAltura(bool porAltura);
+
     //! Lleva \a pos al centro de la parte que se ve, sin cambiar el zoom.
     void centrarEn(const QGeoCoordinate &pos);
     //! Lo que tapan los paneles flotantes (rutas abajo, capas a la derecha), en
@@ -224,6 +238,7 @@ private:
 
     qint64 m_vehiculo = -1;
     QPixmap m_simbolo;
+    bool m_trazaPorAltura = true;
     qint64 m_home = -1;
 
     // Rumbos: ids de las tres marcaciones y lo ultimo pedido, para rehacerlas
