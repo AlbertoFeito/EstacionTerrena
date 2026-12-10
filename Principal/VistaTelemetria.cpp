@@ -74,7 +74,8 @@ void VistaTelemetria::mostrar(const MuestraVuelo &m, int tipoDron, const Ruta &r
     const QColor color = colorRegimen(m.regimen);
     const QString rotulo = QStringLiteral("V: %1 km/h\nH: %2 m")
                                .arg(m.velocidadKmh, 0, 'f', 2).arg(m.altura, 0, 'f', 2);
-    m_mapa->actualizarVehiculo(QGeoCoordinate(m.lat, m.lon), m.curso, color,
+    // Con la altura en la posicion: la traza toma el color de su banda.
+    m_mapa->actualizarVehiculo(QGeoCoordinate(m.lat, m.lon, m.altura), m.curso, color,
                                tipoDron == 0 ? Iconos::avion(color) : Iconos::cuadroptero(color),
                                rotulo);
     if (rumbosComoLibreriaAntigua)

@@ -3,6 +3,8 @@
 #include "MapaMision.h"
 
 #include <QHeaderView>
+#include <QIcon>
+#include <QPixmap>
 #include <QLabel>
 #include <QSignalBlocker>
 #include <QTreeWidget>
@@ -10,7 +12,7 @@
 
 namespace {
 // Que es cada elemento del arbol (se guarda en Qt::UserRole).
-enum Tipo { Grupo = 0, Base, GrupoBase, Hibrido, GrupoHibrido, Fija, Dibujos };
+enum Tipo { Grupo = 0, Base, GrupoBase, Hibrido, GrupoHibrido, Fija, Dibujos, TrazaAltura };
 const int RolTipo = Qt::UserRole;
 const int RolId = Qt::UserRole + 1;
 const int RolBaseDe = Qt::UserRole + 2;   // de que base cuelga un grupo
@@ -33,7 +35,7 @@ PanelCapas::PanelCapas(MapaMision *mapa, QWidget *padre)
     m_arbol->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     caja->addWidget(m_arbol, 1);
 
-    auto *nota = new QLabel(tr("Las capas del paquete de mapas (mapa.json) y las zonas que dibuja el operador."));
+    auto *nota = new QLabel(tr("Las capas del paquete de mapas (mapa.json), las zonas que dibuja el operador y la traza del dron."));
     nota->setStyleSheet(QStringLiteral("color: #9e9e9e; font-size: 10px;"));
     nota->setWordWrap(true);
     caja->addWidget(nota);
@@ -121,6 +123,24 @@ void PanelCapas::reconstruir()
                                    Dibujos, QString(), m_mapa->dibujosVisibles());
     dib->setToolTip(0, tr("Polígonos dibujados en el mapa. «Proponer ruta» los evita mientras se ven."));
     gOperador->setExpanded(true);
+
+    // La traza del dron: por altura, con su leyenda debajo, o por regimen.
+    QTreeWidgetItem *gVuelo = nuevoGrupo(tr("Vuelo"), tr("Cómo se dibuja la traza del dron"));
+    QTreeWidgetItem *traza = casilla(gVuelo, tr("Traza con color por altura"), TrazaAltura,
+                                     QString(), m_mapa->trazaPorAltura());
+    traza->setToolTip(0, tr("Marcada, cada tramo de la traza toma el color de la altura a la que "
+                            "voló el dron. Desmarcada, el color del régimen de vuelo, como antes."));
+    for (const MapaMision::BandaTraza &b : MapaMision::bandasTraza()) {
+        auto *it = new QTreeWidgetItem(traza);
+        it->setText(0, b.texto);
+        QPixmap muestra(14, 14);
+        muestra.fill(b.color);
+        it->setIcon(0, QIcon(muestra));
+        it->setFlags(Qt::ItemIsEnabled);
+        it->setDisabled(!m_mapa->trazaPorAltura());
+    }
+    traza->setExpanded(m_mapa->trazaPorAltura());
+    gVuelo->setExpanded(true);
 }
 
 // Casilla cambiada: la capa base va como un radio (marcar una desmarca las
@@ -153,6 +173,9 @@ void PanelCapas::casillaCambiada(QTreeWidgetItem *item, int columna)
         break;
     case Dibujos:
         m_mapa->ponerDibujosVisibles(on);
+        break;
+    case TrazaAltura:
+        m_mapa->ponerTrazaPorAltura(on);
         break;
     default:
         break;

@@ -186,6 +186,7 @@ private slots:
     void radioDeAcercamientoEnMetrosMercator();
     void puntoCumplidoEnVerde();
     void vehiculoConTrazaYRumbos();
+    void trazaConColorPorAltura();
     void rumbosDeLargoFijoEnPantalla();
     void rotulosArrastradosSeQuedan();
     void limpiarVueloDejaLaRuta();
@@ -334,7 +335,7 @@ void TestMapaMision::panelDeCapas()
 {
     PanelCapas panel(m_mision);
     QTreeWidget *arbol = panel.arbol();
-    QCOMPARE(arbol->topLevelItemCount(), 3);
+    QCOMPARE(arbol->topLevelItemCount(), 4);
     QTreeWidgetItem *bases = arbol->topLevelItem(0);
     QTreeWidgetItem *encima = arbol->topLevelItem(1);
     QCOMPARE(bases->childCount(), 2);
@@ -398,6 +399,14 @@ void TestMapaMision::estadoDeCapasSeRestaura()
     QCOMPARE(m_mision->capaBaseId(), QStringLiteral("osm"));
     QVERIFY(m_mision->hibridoVisible());
     QVERIFY(m_mision->capasFijas().first().visible);
+
+    // La traza por altura viene encendida; apagada, se guarda y se restaura.
+    QVERIFY(m_mision->trazaPorAltura());
+    m_mision->ponerTrazaPorAltura(false);
+    const QVariantMap sinAltura = m_mision->estadoCapas();
+    m_mision->ponerTrazaPorAltura(true);
+    m_mision->restaurarCapas(sinAltura);
+    QVERIFY(!m_mision->trazaPorAltura());
 }
 
 // Una linea y un punto arrastrable por vertice, cada uno con su anillo.
@@ -485,6 +494,47 @@ void TestMapaMision::vehiculoConTrazaYRumbos()
     m_mision->ponerRumbos(50.0, 60.0, QGeoCoordinate(23.12, -82.36), false);
     QCOMPARE(mapa->rangeMarks().size(), 1);
     QCOMPARE(mapa->bearingLine(mapa->rangeMarks().first())->bearingDeg, 60.0);
+}
+
+// La traza del dron lleva la escala de altura (y el historial, la altura);
+// apagarla la devuelve al color del regimen, y el panel la muestra con su
+// leyenda.
+void TestMapaMision::trazaConColorPorAltura()
+{
+    auto *mapa = m_mision->mapa();
+    m_mision->actualizarVehiculo(QGeoCoordinate(23.10, -82.40, 20.0), 45.0, Qt::red, QPixmap(), "");
+    m_mision->actualizarVehiculo(QGeoCoordinate(23.105, -82.39, 120.0), 45.0, Qt::red, QPixmap(), "");
+    m_mision->actualizarVehiculo(QGeoCoordinate(23.11, -82.38, 250.0), 45.0, Qt::red, QPixmap(), "");
+    const qint64 id = mapa->targets().first().id;
+    auto escala = mapa->target(id)->trailAltitudeScale;
+    QVERIFY(escala.has_value());
+    const auto bandas = MapaMision::bandasTraza();
+    QCOMPARE(escala->bands.size(), bandas.size());
+    QCOMPARE(escala->colorFor(20.0), bandas.first().color);    // bajo el minimo
+    QCOMPARE(escala->colorFor(120.0), bandas.at(3).color);     // 100 - 150 m
+    QCOMPARE(escala->colorFor(250.0), bandas.last().color);    // sobre el maximo
+    const auto historia = mapa->targetHistory(id);
+    QCOMPARE(historia.size(), 3);
+    QCOMPARE(historia.last().position.altitude(), 250.0);
+
+    // Apagada: sin escala, y la siguiente trama no la vuelve a poner.
+    QSignalSpy cambios(m_mision, &MapaMision::capasCambiadas);
+    m_mision->ponerTrazaPorAltura(false);
+    QCOMPARE(cambios.count(), 1);
+    QVERIFY(!mapa->target(id)->trailAltitudeScale.has_value());
+    m_mision->actualizarVehiculo(QGeoCoordinate(23.115, -82.37, 90.0), 45.0, Qt::red, QPixmap(), "");
+    QVERIFY(!mapa->target(id)->trailAltitudeScale.has_value());
+    m_mision->ponerTrazaPorAltura(true);
+    QVERIFY(mapa->target(id)->trailAltitudeScale.has_value());
+
+    // En el panel: grupo «Vuelo», casilla marcada y una fila por banda.
+    PanelCapas panel(m_mision);
+    auto *arbol = panel.findChild<QTreeWidget *>();
+    QTreeWidgetItem *traza = arbol->topLevelItem(arbol->topLevelItemCount() - 1)->child(0);
+    QCOMPARE(traza->checkState(0), Qt::Checked);
+    QCOMPARE(traza->childCount(), bandas.size());
+    traza->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!m_mision->trazaPorAltura());
 }
 
 // Los rumbos actual y deseado miden 150 px en pantalla a cualquier zoom; la
