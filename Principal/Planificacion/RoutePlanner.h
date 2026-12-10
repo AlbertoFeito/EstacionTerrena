@@ -15,6 +15,7 @@
 #include <QStringList>
 #include <QVector>
 
+#include <algorithm>
 #include <functional>
 #include <limits>
 
@@ -127,6 +128,12 @@ public:
 
     explicit RoutePlanner(const DroneCharacteristics &chars);
 
+    //! Radio de acercamiento de los puntos (Mandos), en metros sobre el
+    //! terreno: el dron pasa al punto siguiente, y empieza a girar, al entrar
+    //! en el. Lo usa la revision de los giros del ala fija. 0 = gira en el punto.
+    void ponerRadioAcercamiento(double metros) { m_radioAcercamiento = std::max(0.0, metros); }
+    double radioAcercamiento() const { return m_radioAcercamiento; }
+
     /**
      * @brief Revisa la ruta \a puntos.
      * @param terreno Cota del terreno; si no se da, no se mira el terreno.
@@ -214,6 +221,7 @@ public:
 
 private:
     DroneCharacteristics droneChars; ///< Características del dron.
+    double m_radioAcercamiento = 0.0; ///< Metros sobre el terreno (ver ponerRadioAcercamiento).
     double g = 9.81;                 ///< Aceleración de la gravedad (m/s²).
 };
 

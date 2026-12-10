@@ -789,6 +789,11 @@ void CControladora::pintarRutaEnMapa(bool visible)
     // Por donde iria el dron con sus caracteristicas: el radio de acercamiento
     // va en metros Mercator (como al autopiloto) y la simulacion, en metros
     // sobre el terreno: por cos(lat).
+    // La revision de los giros usa el mismo radio (si cambia, el modelo
+    // avisa y esto se repite una vez, ya sin cambio).
+    if (!puntos.isEmpty())
+        m_wPuntos->getModelo()->ponerRadioAcercamiento(
+            m_mapa->radioAcercamiento() * std::cos(qDegreesToRadians(puntos.first().pos.latitude())));
     if (visible && puntos.size() >= 2) {
         const double radio = m_mapa->radioAcercamiento() * std::cos(qDegreesToRadians(puntos.first().pos.latitude()));
         m_mapa->ponerTrayectoria(m_wPuntos->getModelo()->trayectoriaProbable(radio));

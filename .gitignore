@@ -54,3 +54,12 @@ compile_commands.json
 *creator.user*
 
 *_qmlcache.qrc
+
+# Salida de compilar dentro del repo con qmake (p. ej. los tests en Windows:
+# tests/<test>/debug/<test>.exe). Nada de esto se commitea.
+debug/
+release/
+*.exe
+*.obj
+*.pdb
+*.ilk

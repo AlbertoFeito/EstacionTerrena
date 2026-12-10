@@ -248,6 +248,7 @@ const RevisionRuta &MiModelo::revision() const
     const quintptr dron = quintptr(planner);
     firma.append(reinterpret_cast<const char *>(&dron), sizeof dron);
     firma.append(m_alturaWorker && m_alturaWorker->hayMapa() ? 'T' : '-');   // el mapa llega despues
+    firma.append(reinterpret_cast<const char *>(&m_radioAcercamiento), sizeof m_radioAcercamiento);
     for (const E_Punto &p : listaDatos) {
         const double v[4] = {p.pos.latitude(), p.pos.longitude(), p.altura, p.velocidad};
         firma.append(reinterpret_cast<const char *>(v), sizeof v);
@@ -264,6 +265,7 @@ const RevisionRuta &MiModelo::revision() const
     RoutePlanner::FuncionTerreno terreno;
     if (m_alturaWorker)
         terreno = [this](const QGeoCoordinate &c) { return m_alturaWorker->cota(c); };
+    planner->ponerRadioAcercamiento(m_radioAcercamiento);
     m_revision = planner->revisar(listaDatos, terreno);
     return m_revision;
 }
@@ -453,6 +455,7 @@ QVector<PropuestaRuta> MiModelo::proponerRutas(const QGeoCoordinate &p1, const Q
 {
     if (!isDroneConfigured())
         return {};
+    planner->ponerRadioAcercamiento(m_radioAcercamiento);
     return planner->proponerRutas(p1, p10, sobreTerreno,
                                   [this](const QGeoCoordinate &c) { return cotaTerreno(c); }, anchoPasillo, pasillo,
                                   zonas);
@@ -466,11 +469,25 @@ QVector<QGeoCoordinate> MiModelo::trayectoriaProbable(double radioAcercamiento) 
     return planner->trayectoriaProbable(listaDatos, radioAcercamiento);
 }
 
+// El radio de acercamiento de Mandos (metros sobre el terreno) cambia la
+// revision de los giros: se rehace y la tabla y el resumen se repintan.
+void MiModelo::ponerRadioAcercamiento(double metros)
+{
+    metros = std::max(0.0, metros);
+    if (metros == m_radioAcercamiento)
+        return;
+    m_radioAcercamiento = metros;
+    if (rowCount() > 0)
+        emit dataChanged(index(0, 0), index(rowCount() - 1, columnCount() - 1));
+    emit rutaModificada();
+}
+
 // La ruta por defecto desde p1 (la genera RoutePlanner con el terreno del mapa).
 QList<E_Punto> MiModelo::generarRuta(const QGeoCoordinate &p1, double sobreTerreno, bool *conTerreno) const
 {
     if (!isDroneConfigured())
         return {};
+    planner->ponerRadioAcercamiento(m_radioAcercamiento);
     return planner->generarRuta(p1, sobreTerreno,
                                 [this](const QGeoCoordinate &c) { return cotaTerreno(c); }, conTerreno);
 }

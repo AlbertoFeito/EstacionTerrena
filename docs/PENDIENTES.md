@@ -42,16 +42,10 @@ hacer una, se borra de aquí y se cuenta en `BITACORA.md`.
 - En **Repetir misión** el dron vuelve de P10 a P1 y empieza otra vez: la
   revisión (§30) no mira ese tramo de cierre ni los giros en P10 y P1. Se puede
   añadir cuando se sepa qué hace el autopiloto al acabar cada vuelta.
-- La revisión supone que el dron gira al llegar al punto. Con el radio de
-  acercamiento de Mandos empieza antes; si se le pasa ese radio, el aviso de
-  giro cerrado sería más justo.
 
 - **Proponer ruta** (§33; afinado, zonas a evitar y protocolo en §39), lo que queda:
   - una búsqueda por toda la rejilla (A*, con el rumbo si hace falta el radio de
     giro) para desvíos grandes que no caben en el pasillo;
-  - las capas fijas del paquete como zonas a evitar: hoy solo cuentan los
-    polígonos que dibuja el operador. Falta decidir cuáles del paquete son
-    zonas prohibidas (no todas lo son: aguas, corredores...);
   - ajustar los pesos de las tres prioridades con vuelos reales.
 
 ## Fase 2: mejora del código (por orden)
